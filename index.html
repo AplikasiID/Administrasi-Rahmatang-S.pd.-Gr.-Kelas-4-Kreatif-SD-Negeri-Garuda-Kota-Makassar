@@ -299,6 +299,16 @@
     .pa-title{font-size:18px;font-weight:700;color:#1f2a44;margin:0 0 8px;line-height:1.3;}
     .pa-msg{font-size:14px;color:#55607a;line-height:1.55;margin:0 0 20px;white-space:pre-line;word-break:break-word;max-height:38vh;overflow:auto;}
     .pa-btn{width:100%;padding:12px 0;border:0;border-radius:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:var(--pa-accent,#3f7fe0);box-shadow:0 6px 16px var(--pa-ring,rgba(63,127,224,.25));transition:transform .12s ease,filter .12s ease;}
+    .pa-msg.pa-rapi{white-space:normal;color:#1f2a44;}
+    .pr-tgl{color:#55607a;margin-bottom:12px;}
+    .pr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+    .pr-grid div{border:1px solid #dbe6f5;border-radius:12px;padding:8px 0;font-size:12px;}
+    .pr-grid b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums;}
+    .pr-list{margin-top:10px;text-align:left;}
+    .pr-row{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid #eef2f9;}
+    .pr-row b{width:40px;flex:none;font-size:12px;}
+    .pr-row small{display:block;color:#8b93a7;}
+    .pr-info{margin-top:10px;font-size:12px;color:#8b93a7;}
     .pa-btn:hover{filter:brightness(1.06);transform:translateY(-1px);}
     .pa-btn:active{transform:translateY(0);}
     .pa-btn:focus-visible{outline:3px solid rgba(63,127,224,.35);outline-offset:2px;}
@@ -326,6 +336,69 @@
     .loading-spinner{width:36px;height:36px;border-radius:50%;background:conic-gradient(from 0deg,var(--ungu),var(--pink),var(--ungu));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 0);animation:loadingSpin .8s linear infinite;}
     @keyframes loadingSpin{to{transform:rotate(360deg)}}
     .loading-text{font-size:13px;color:var(--muted);font-weight:600;}
+    /* ---- Absen Massal: grid satu layar ---- */
+    .modal-overlay.am-wide{padding:16px;}
+    .am-wide .modal-box{max-width:1180px;}
+    .am-wide .modal-box .card{max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;padding:12px 14px;}
+    .am-wide .modal-box .card{background:#fff !important;}
+    .am-wide .am-semua,.am-foot .btn.secondary{background:#fff !important;color:var(--ungu-dark) !important;border:1px solid var(--border) !important;box-shadow:none;}
+    .am-foot .am-simpan{background:var(--ungu-dark) !important;color:#fff !important;}
+    .am-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:16px;}
+    .am-head .modal-title{margin:0 auto 0 0;}
+    .am-head select{width:auto;margin:0;}
+    #absenMassalTableArea{display:flex;flex-direction:column;min-height:0;}
+    .am-strip{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:5px 8px;border-radius:8px;background:#fff7e0;font-size:11.5px;max-height:58px;overflow-y:auto;flex:none;}
+    .am-tag{border:1px solid currentColor;border-radius:999px;padding:1px 8px;background:#fff;}
+    .am-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;overflow-y:auto;min-height:0;align-content:start;align-items:start;}
+    .am-card{border:1px solid var(--border);border-radius:8px;padding:5px 8px;background:#fff;}
+    .am-card.absent{border:2px solid var(--ungu-dark);padding:4px 7px;}
+    .am-nama{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;}
+    .am-dot{color:#e0a100;}
+    .am-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+    .am-btns label{position:relative;margin:0;cursor:pointer;}
+    .am-btns input{position:absolute;opacity:0;width:1px;height:1px;}
+    .am-btns .am-pil{display:block;text-align:center;font-size:12px;font-weight:700;line-height:22px;border:1px solid var(--border);border-radius:6px;color:var(--muted);}
+    .am-btns input:checked+.am-pil{color:#fff;background:var(--c);border-color:var(--c);}
+    .am-btns input:focus-visible+.am-pil{outline:2px solid var(--ungu);outline-offset:1px;}
+    .am-card input.am-ket{width:100%;margin:4px 0 0;padding:4px 7px;font-size:12px;}
+    .am-card input.am-ket[hidden]{display:none;}
+    .am-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12.5px;font-weight:600;flex:none;}
+    .am-foot .am-legend{margin-left:auto;font-weight:400;font-size:11.5px;color:var(--muted);}
+    .am-scroll{overflow-y:auto;min-height:0;}
+    .am-scroll .am-grid{overflow:visible;}
+    .am-full,.am-kmr,.am-bar{display:none;}
+    @media (max-width:600px){
+      .modal-overlay.am-wide{padding:24px 0 0;align-items:flex-end;overflow:hidden;}
+      .am-wide .modal-box{margin:0;height:100%;}
+      .am-wide .modal-box .card{height:100%;max-height:none;border-radius:16px 16px 0 0;padding:12px 12px calc(10px + env(safe-area-inset-bottom,0px));}
+      .am-wide .modal-close-btn{top:10px;right:10px;}
+      .am-head{padding-right:0;}
+      .am-head .modal-title{width:100%;margin:0;line-height:30px;}
+      .am-head select{width:100%;}
+      .am-head .am-semua{display:none;}
+      #absenMassalTableArea{flex:1;}
+      .am-scroll{flex:1;}
+      .am-strip{max-height:none;flex-direction:column;align-items:stretch;border:1px solid #f0d48a;}
+      .am-tag{border:0;border-radius:6px;background:none;padding:0;display:flex;gap:8px;}
+      .am-bar{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--muted);}
+      .am-bar button{border:0;background:none;color:var(--ungu-dark);font-weight:700;cursor:pointer;padding:6px 0;}
+      .am-grid{grid-template-columns:1fr;gap:8px;}
+      .am-card{padding:10px;}
+      .am-card.absent{padding:9px;border-color:#e0a100;}
+      .am-nama{display:flex;justify-content:space-between;gap:8px;font-size:13px;white-space:normal;margin-bottom:8px;}
+      .am-dot,.am-huruf{display:none;}
+      .am-kmr{display:inline;font-size:11px;color:#a86b00;white-space:nowrap;}
+      .am-full{display:inline;}
+      .am-btns{gap:6px;}
+      .am-btns span.am-pil{line-height:38px;font-size:12.5px;}
+      .am-card input.am-ket{margin-top:8px;padding:9px 10px;font-size:16px;}
+      .am-foot{gap:8px;justify-content:space-between;}
+      .am-foot .btn{flex:1;min-height:44px;margin:0;}
+      .am-foot .am-simpan{flex:2;white-space:nowrap;} .am-foot .am-legend{display:none;}
+    }
+    @media (min-width:601px) and (max-width:760px){.am-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.am-foot .am-legend{display:none;}}
+    @media (max-width:440px){.am-grid{grid-template-columns:1fr;}}
+    @media (min-width:1100px){.am-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
     /* ---- Kartu Isi Absen Massal (pop-up) ---- */
     .absen-massal-list{display:flex;flex-direction:column;gap:8px;margin-top:4px;}
     .absen-massal-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff;}
@@ -757,6 +830,7 @@ function getCheckedRowIndexes(cls) {
 // seperti Data Siswa/Pelanggaran/dll) supaya form "+ Tambah Data" dan "Edit"
 // tampil sebagai pop-up di tengah layar, bukan menyisip di tengah halaman.
 function openModal(html) {
+  document.getElementById('modalOverlay').classList.remove('am-wide');
   document.getElementById('modalBox').innerHTML =
     '<button type="button" class="modal-close-btn" onclick="closeModal()" title="Tutup">✕</button>' + html;
   document.getElementById('modalOverlay').classList.add('show');
@@ -768,6 +842,7 @@ function setModalContent(html) {
     '<button type="button" class="modal-close-btn" onclick="closeModal()" title="Tutup">✕</button>' + html;
 }
 function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('am-wide');
   document.getElementById('modalOverlay').classList.remove('show');
   document.getElementById('modalBox').innerHTML = '';
   // Jaga-jaga: kalau modal ditutup sesudah proses simpan berhasil
@@ -865,7 +940,10 @@ function paShowNext_() {
   box.className = 'pa-box ' + meta.cls;
   document.getElementById('paIcon').textContent = meta.icon;
   document.getElementById('paTitle').textContent = item.title || meta.title;
-  document.getElementById('paMsg').textContent = item.msg;
+  var pm = document.getElementById('paMsg');
+  pm.classList.toggle('pa-rapi', !!item.html);
+  if (item.html) pm.innerHTML = item.html; // html sudah di-escape oleh pembuatnya
+  else pm.textContent = item.msg;
   PA_OPEN_ = true;
   ov.classList.add('show');
   document.getElementById('paOk').focus();
@@ -880,7 +958,7 @@ function paClose_() {
 function showAlert(message, opts) {
   opts = opts || {};
   var msg = String(message == null ? '' : message);
-  PA_QUEUE_.push({ msg: msg, type: opts.type || paDetectType_(msg), title: opts.title });
+  PA_QUEUE_.push({ msg: msg, html: opts.html, type: opts.type || paDetectType_(msg), title: opts.title });
   paShowNext_();
 }
 window.alert = function (message) { showAlert(message); };
@@ -4902,13 +4980,18 @@ function absenFullyFilledDates_(rows) {
 // terpotong di layar sempit/HP.
 function openAbsenMassalForm() {
   var aa = STATE.absenActive;
-  var html = '<div class="card" style="background:#f7fafd">';
-  html += '<h3 class="modal-title">✅ Isi Absen Massal per Tanggal</h3>';
-  html += '<p style="font-size:12px;color:var(--muted);margin:6px 0">Pilih tanggal, lalu atur status kehadiran semua siswa sekaligus (default: Hadir). Tanggal yang sudah terisi untuk semua siswa tidak ditampilkan lagi — untuk mengoreksinya, pakai tombol Edit pada tabel.</p>';
-  html += '<div class="form-grid" style="margin-bottom:6px"><div><label>Tanggal</label><select id="absenMassal_Tanggal" onchange="loadAbsenMassal()">' + absenTanggalOptions(aa.bulan, '', absenFullyFilledDates_(STATE.absenRows || [])) + '</select></div></div>';
-  html += '<div id="absenMassalTableArea"></div>';
-  html += '</div>';
+  var full = absenFullyFilledDates_(STATE.absenRows || []);
+  var n = new Date();
+  var today = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  var html = '<div class="card">' +
+    '<div class="am-head"><h3 class="modal-title">Isi absen massal</h3>' +
+    '<select id="absenMassal_Tanggal" aria-label="Tanggal" onchange="loadAbsenMassal()">' +
+    absenTanggalOptions(aa.bulan, full[today] ? '' : today, full) + '</select>' +
+    '<button class="btn secondary am-semua" onclick="absenMassalSemuaHadir()">Semua hadir</button></div>' +
+    '<div id="absenMassalTableArea"></div></div>';
   openModal(html);
+  document.getElementById('modalOverlay').classList.add('am-wide');
+  loadAbsenMassal();
 }
 
 function loadAbsenMassal() {
@@ -4921,65 +5004,122 @@ function loadAbsenMassal() {
     (rows || []).forEach(function (r) {
       if (String(r.Tanggal) === String(tgl)) existing[String(r.NISN)] = r;
     });
-    renderAbsenMassalTable(tgl, existing);
+    if (document.getElementById('absenMassal_Tanggal').value !== tgl) return;
+    renderAbsenMassalTable(tgl, existing, absenSebelumnya_(rows, tgl));
   }).withFailureHandler(handleAuthError).getModuleData(STATE.token, 'absen');
 }
 
-// Kartu per-siswa: nama di kiri, status berupa tombol pil (Hadir/Sakit/
-// Izin/Alpa) yang otomatis wrap rapi kalau kurang lebar, lalu Keterangan
-// di baris tersendiri di bawahnya.
-function renderAbsenMassalTable(tgl, existing) {
-  var tableArea = document.getElementById('absenMassalTableArea');
+var AM_WARNA = { Hadir: '#2e7d32', Sakit: '#a86b00', Izin: '#1e56b8', Alpa: '#c62828' };
+
+function amEsc_(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+}
+
+// Siswa yang tidak hadir pada tanggal absen terakhir sebelum tgl.
+function absenSebelumnya_(rows, tgl) {
+  var last = '';
+  (rows || []).forEach(function (r) {
+    var d = String(r.Tanggal || '').slice(0, 10);
+    if (d && d < tgl && d > last) last = d;
+  });
+  return {
+    tgl: last,
+    list: (rows || []).filter(function (r) {
+      return last && String(r.Tanggal).slice(0, 10) === last && r.Status && r.Status !== 'Hadir';
+    })
+  };
+}
+
+function renderAbsenMassalTable(tgl, existing, prev) {
+  var area = document.getElementById('absenMassalTableArea');
   var siswaList = STATE.siswaList || [];
-  var statusOptions = ['Hadir', 'Sakit', 'Izin', 'Alpa'];
   if (siswaList.length === 0) {
-    tableArea.innerHTML = '<p style="color:var(--muted);font-size:13px">Belum ada Data Siswa. Tambahkan dulu lewat modul 👦 Data Siswa.</p>';
+    area.innerHTML = '<p style="color:var(--muted);font-size:13px">Belum ada Data Siswa. Tambahkan dulu lewat modul 👦 Data Siswa.</p>';
     return;
   }
-  var html = '<div class="absen-massal-list">';
+  var absen = {};
+  var html = '<div class="am-scroll">';
+  if (prev.tgl) {
+    var kmr = new Date(tgl + 'T00:00:00Z');
+    kmr.setUTCDate(kmr.getUTCDate() - 1);
+    var sebut = kmr.toISOString().slice(0, 10) === prev.tgl ? 'Kemarin' : 'Absen terakhir';
+    html += '<div class="am-strip"><b>' + sebut + ', ' + absenTanggalLengkap_(prev.tgl) + ': ' +
+      (prev.list.length ? prev.list.length + ' tidak hadir' : 'semua hadir') + '</b>';
+    prev.list.forEach(function (r) {
+      absen[String(r.NISN)] = sebut.toLowerCase() + ': ' + r.Status;
+      html += '<span class="am-tag" style="color:' + (AM_WARNA[r.Status] || '#555') + '">' + amEsc_(r.Status) + ': ' + amEsc_(r.Nama) +
+        (r.Keterangan ? ' (' + amEsc_(r.Keterangan) + ')' : '') + '</span>';
+    });
+    html += '</div>';
+  }
+  html += '<div class="am-bar"><span>' + siswaList.length + ' siswa</span>' +
+    '<button type="button" onclick="absenMassalSemuaHadir()">✓ Semua hadir</button></div>';
+  html += '<div class="am-grid">';
   siswaList.forEach(function (s, i) {
     var ex = existing[String(s.NISN)];
-    var statusVal = ex ? ex.Status : 'Hadir';
-    var ketVal = ex ? (ex.Keterangan || '') : '';
-    html += '<div class="absen-massal-card">';
-    html += '<div class="absen-massal-row">';
-    html += '<div class="absen-massal-nama">' + (i + 1) + '. ' + s.Nama + '</div>';
-    html += '<div class="absen-massal-status" id="absenMassalStatusWrap_' + s.NISN + '">';
-    statusOptions.forEach(function (st) {
-      var checked = st === statusVal;
-      html += '<label class="absen-massal-pill' + (checked ? ' checked' : '') + '">' +
-        '<input type="radio" name="absenMassal_' + s.NISN + '" value="' + st + '"' + (checked ? ' checked' : '') +
-        ' onchange="onAbsenMassalStatusChange(this,\'' + s.NISN + '\')"><span>' + st + '</span></label>';
+    var val = ex ? ex.Status : 'Hadir';
+    var ket = ex ? (ex.Keterangan || '') : '';
+    var away = val && val !== 'Hadir';
+    html += '<div class="am-card' + (away ? ' absent' : '') + '">' +
+      '<div class="am-nama" title="' + amEsc_(s.Nama) + '">' + (i + 1) + '. ' + amEsc_(s.Nama) +
+      (absen[String(s.NISN)] ? ' <span class="am-dot" title="Tidak hadir pada absen sebelumnya">●</span><span class="am-kmr">' + amEsc_(absen[String(s.NISN)]) + '</span>' : '') + '</div>' +
+      '<div class="am-btns">';
+    Object.keys(AM_WARNA).forEach(function (st) {
+      html += '<label title="' + st + '" style="--c:' + AM_WARNA[st] + '"><input type="radio" aria-label="' + st + '" name="absenMassal_' + s.NISN + '" value="' + st + '"' +
+        (st === val ? ' checked' : '') + ' onchange="onAbsenMassalStatusChange(this)"><span class="am-pil"><span class="am-huruf">' + st.charAt(0) + '</span><span class="am-full">' + st + '</span></span></label>';
     });
-    html += '</div></div>';
-    html += '<input type="text" class="absen-massal-ket" id="absenMassalKet_' + s.NISN + '" placeholder="Keterangan (opsional)" value="' + String(ketVal).replace(/"/g, '&quot;') + '">';
-    html += '</div>';
+    html += '</div><input type="text" class="am-ket" id="absenMassalKet_' + s.NISN + '" placeholder="Keterangan, mis. demam" value="' + amEsc_(ket) + '"' +
+      (away || ket ? '' : ' hidden') + '></div>';
   });
-  html += '</div>';
-  html += '<button class="btn" style="margin-top:10px" onclick="submitAbsenMassal(\'' + tgl + '\', this)">💾 Simpan Semua</button>';
-  tableArea.innerHTML = html;
+  html += '</div></div><div class="am-foot">';
+  Object.keys(AM_WARNA).forEach(function (st) {
+    html += '<span style="color:' + AM_WARNA[st] + '">' + st + ' <span id="amCount_' + st + '">0</span></span>';
+  });
+  html += '<span class="am-legend">H hadir, S sakit, I izin, A alpa</span>' +
+    '<button class="btn secondary" onclick="closeModal()">Batal</button>' +
+    '<button class="btn am-simpan" onclick="submitAbsenMassal(\'' + tgl + '\', this)">Simpan absen (' + siswaList.length + ')</button></div>';
+  area.innerHTML = html;
+  absenMassalHitung_();
 }
 
-// Dipanggil saat pilihan status (pil) berganti — menandai pil yang aktif
-// dengan class "checked" supaya warnanya berubah, sisanya kembali netral.
-function onAbsenMassalStatusChange(input, nisn) {
-  var wrap = document.getElementById('absenMassalStatusWrap_' + nisn);
-  if (!wrap) return;
-  Array.prototype.forEach.call(wrap.querySelectorAll('.absen-massal-pill'), function (lbl) {
-    lbl.classList.toggle('checked', lbl.querySelector('input').checked);
+function absenMassalHitung_() {
+  Object.keys(AM_WARNA).forEach(function (st) {
+    var el = document.getElementById('amCount_' + st);
+    if (el) el.textContent = document.querySelectorAll('.am-card input[value="' + st + '"]:checked').length;
   });
 }
 
-// Rincian hasil simpan Absen Massal untuk pop-up "Berhasil": tanggalnya,
-// jumlah per status, dan nama siswa yang Sakit/Izin/Alpa (kalau ada).
-function absenMassalRincian_(tgl, list, bl) {
-  var g = { Hadir: [], Sakit: [], Izin: [], Alpa: [] };
-  list.forEach(function (x) { if (g[x.Status]) g[x.Status].push(x.Nama); });
-  var txt = '\n\nRincian ' + absenTanggalLengkap_(tgl) + ':\n• Hadir: ' + g.Hadir.length + ' siswa';
-  ['Sakit', 'Izin', 'Alpa'].forEach(function (k) {
-    txt += '\n• ' + k + ': ' + g[k].length + (g[k].length ? ' — ' + g[k].join(', ') : '');
+function onAbsenMassalStatusChange(input) {
+  var card = input.closest('.am-card');
+  var away = input.value !== 'Hadir';
+  var ket = card.querySelector('.am-ket');
+  card.classList.toggle('absent', away);
+  if (!away) ket.value = '';
+  ket.hidden = !away;
+  absenMassalHitung_();
+}
+
+function absenMassalSemuaHadir() {
+  Array.prototype.forEach.call(document.querySelectorAll('.am-card input[value="Hadir"]'), function (r) {
+    if (!r.checked) { r.checked = true; onAbsenMassalStatusChange(r); }
   });
-  return txt;
+}
+
+// Rincian hasil simpan Absen Massal untuk pop-up: tanggal, jumlah per status,
+// dan daftar siswa yang Sakit/Izin/Alpa beserta keterangannya.
+function absenMassalRincian_(tgl, list, res) {
+  var html = '<div class="pr-tgl">' + absenTanggalLengkap_(tgl) + ' · ' + res.total + ' siswa</div><div class="pr-grid">';
+  Object.keys(AM_WARNA).forEach(function (st) {
+    var n = list.filter(function (x) { return x.Status === st; }).length;
+    html += '<div><b style="color:' + AM_WARNA[st] + '">' + n + '</b>' + st + '</div>';
+  });
+  html += '</div><div class="pr-list">';
+  list.forEach(function (x) {
+    if (!x.Status || x.Status === 'Hadir') return;
+    html += '<div class="pr-row"><b style="color:' + AM_WARNA[x.Status] + '">' + x.Status + '</b><span>' + amEsc_(x.Nama) +
+      (x.Keterangan ? '<small>' + amEsc_(x.Keterangan) + '</small>' : '') + '</span></div>';
+  });
+  return html + '</div><div class="pr-info">' + res.added + ' data baru, ' + res.updated + ' diperbarui</div>';
 }
 
 function submitAbsenMassal(tgl, btn) {
@@ -4998,7 +5138,7 @@ function submitAbsenMassal(tgl, btn) {
   google.script.run.withSuccessHandler(function (res) {
     closeModal();
     var aa = STATE.absenActive;
-    alert('Absen tersimpan untuk ' + res.total + ' siswa (data baru: ' + res.added + ', diperbarui: ' + res.updated + ').' + absenMassalRincian_(tgl, list, aa.bulan));
+    showAlert('Absen tersimpan', { type: 'success', title: 'Absen tersimpan', html: absenMassalRincian_(tgl, list, res) });
     STATE.absenAllRows = null;
     showAbsenBulan(aa.semKey, aa.semLabel, aa.bulan.label);
   }).withFailureHandler(function (err) {
