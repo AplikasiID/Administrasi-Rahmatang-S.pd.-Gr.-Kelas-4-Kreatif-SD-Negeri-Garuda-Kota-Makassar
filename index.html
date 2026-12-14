@@ -335,6 +335,14 @@
     .absen-massal-pill{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;background:#e9f1fc;transition:background .12s,color .12s,border-color .12s;}
     .absen-massal-pill input{margin:0;width:14px;height:14px;flex:none;accent-color:var(--pink);}
     .absen-massal-pill.checked{background:var(--pink);border-color:var(--pink);color:#fff;}
+    .rekap-sem-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;}
+    .rekap-sem-table{border-collapse:collapse;width:100%;font-size:12px;}
+    .rekap-sem-table th,.rekap-sem-table td{border:1px solid var(--border);padding:4px 6px;text-align:center;white-space:nowrap;}
+    .rekap-sem-table td.nm{text-align:left;}
+    .rekap-sem-table thead th{background:#e9f1fc;}
+    .rekap-sem-table tfoot td{font-weight:700;background:#f3f7fd;}
+    .rekap-sem-table .tot{background:#fff7e6;}
+    .rekap-low{color:#c62828;font-weight:700;}
     .absen-massal-ket{margin-top:8px;width:100%;}
     @media (max-width:480px){
       .absen-massal-pill{font-size:11px;padding:3px 8px;}
@@ -4570,6 +4578,7 @@ function showAbsenSemester(semKey, semLabel) {
     html += '<div class="toolbar">';
     html += '<button class="btn secondary" onclick="showAbsenHarian()">← Daftar Semester</button>';
     html += '<span class="cp-active-label">' + semLabel + '</span>';
+    html += '<button class="btn" onclick="showRekapAbsenSemester(\'' + semKey + '\',\'' + semLabel + '\')">📊 Rekap Absen 6 Bulan</button>';
     html += '</div>';
     html += renderPeriodCardsGrid(items, 'showAbsenBulan', '📅', '#3ba76b', 'Data Absen');
     html += '</div>';
@@ -4816,14 +4825,40 @@ function renderAbsenSkorBox(uniqueNisnList, query) {
 
 // Dropdown tanggal khusus modul Absen: otomatis berisi tanggal 1 s/d akhir
 // bulan sesuai bulan yang sedang dibuka (jumlah hari menyesuaikan bulan itu).
-function absenTanggalOptions(bl, selectedDate) {
+// hideDates (opsional): objek {iso: true} berisi tanggal yang TIDAK perlu
+// ditampilkan (dipakai form Absen Massal untuk menyembunyikan tanggal yang
+// sudah terisi lengkap). Form Tambah/Edit 1 siswa tidak memakainya, jadi
+// perilakunya tidak berubah.
+function absenTanggalOptions(bl, selectedDate, hideDates) {
   var lastDay = new Date(bl.tahun, bl.bulan, 0).getDate();
-  var html = '<option value="">-- pilih tanggal --</option>';
+  var opts = '', shown = 0;
   for (var d = 1; d <= lastDay; d++) {
     var iso = bl.tahun + '-' + String(bl.bulan).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-    html += '<option value="' + iso + '"' + (iso === selectedDate ? ' selected' : '') + '>' + d + ' ' + bl.label + '</option>';
+    if (hideDates && hideDates[iso] && iso !== selectedDate) continue;
+    shown++;
+    opts += '<option value="' + iso + '"' + (iso === selectedDate ? ' selected' : '') + '>' + d + ' ' + bl.label + '</option>';
   }
-  return html;
+  var placeholder = (hideDates && shown === 0) ? '-- semua tanggal bulan ini sudah terisi --' : '-- pilih tanggal --';
+  return '<option value="">' + placeholder + '</option>' + opts;
+}
+
+// Tanggal (ISO) yang absennya sudah terisi untuk SEMUA siswa di Data Siswa.
+// Tanggal yang baru terisi sebagian (mis. ada siswa baru) tetap ditampilkan
+// supaya sisanya masih bisa dilengkapi lewat Absen Massal.
+function absenFullyFilledDates_(rows) {
+  var siswa = (STATE.siswaList || []).map(function (s) { return String(s.NISN); });
+  var filled = {};
+  if (siswa.length === 0) return filled;
+  var byDate = {};
+  (rows || []).forEach(function (r) {
+    if (!r.Tanggal) return;
+    var iso = String(r.Tanggal).slice(0, 10);
+    (byDate[iso] = byDate[iso] || {})[String(r.NISN)] = true;
+  });
+  Object.keys(byDate).forEach(function (iso) {
+    if (siswa.every(function (n) { return byDate[iso][n]; })) filled[iso] = true;
+  });
+  return filled;
 }
 
 // ---------- ISI ABSEN MASSAL PER TANGGAL (SEMUA SISWA SEKALIGUS) ----------
@@ -4841,8 +4876,8 @@ function openAbsenMassalForm() {
   var aa = STATE.absenActive;
   var html = '<div class="card" style="background:#f7fafd">';
   html += '<h3 class="modal-title">✅ Isi Absen Massal per Tanggal</h3>';
-  html += '<p style="font-size:12px;color:var(--muted);margin:6px 0">Pilih tanggal, lalu atur status kehadiran semua siswa sekaligus (default: Hadir). Kalau tanggal ini sudah ada datanya, status yang sudah tersimpan akan otomatis dimuat untuk dikoreksi — jadi aman dipakai berkali-kali tanpa membuat data ganda.</p>';
-  html += '<div class="form-grid" style="margin-bottom:6px"><div><label>Tanggal</label><select id="absenMassal_Tanggal" onchange="loadAbsenMassal()">' + absenTanggalOptions(aa.bulan, '') + '</select></div></div>';
+  html += '<p style="font-size:12px;color:var(--muted);margin:6px 0">Pilih tanggal, lalu atur status kehadiran semua siswa sekaligus (default: Hadir). Tanggal yang sudah terisi untuk semua siswa tidak ditampilkan lagi — untuk mengoreksinya, pakai tombol Edit pada tabel.</p>';
+  html += '<div class="form-grid" style="margin-bottom:6px"><div><label>Tanggal</label><select id="absenMassal_Tanggal" onchange="loadAbsenMassal()">' + absenTanggalOptions(aa.bulan, '', absenFullyFilledDates_(STATE.absenRows || [])) + '</select></div></div>';
   html += '<div id="absenMassalTableArea"></div>';
   html += '</div>';
   openModal(html);
@@ -4907,6 +4942,19 @@ function onAbsenMassalStatusChange(input, nisn) {
   });
 }
 
+// Rincian hasil simpan Absen Massal untuk pop-up "Berhasil": tanggalnya,
+// jumlah per status, dan nama siswa yang Sakit/Izin/Alpa (kalau ada).
+function absenMassalRincian_(tgl, list, bl) {
+  var g = { Hadir: [], Sakit: [], Izin: [], Alpa: [] };
+  list.forEach(function (x) { if (g[x.Status]) g[x.Status].push(x.Nama); });
+  var hari = Number(String(tgl).slice(8, 10));
+  var txt = '\n\nRincian ' + hari + ' ' + bl.label + ':\n• Hadir: ' + g.Hadir.length + ' siswa';
+  ['Sakit', 'Izin', 'Alpa'].forEach(function (k) {
+    txt += '\n• ' + k + ': ' + g[k].length + (g[k].length ? ' — ' + g[k].join(', ') : '');
+  });
+  return txt;
+}
+
 function submitAbsenMassal(tgl, btn) {
   var siswaList = STATE.siswaList || [];
   var list = siswaList.map(function (s) {
@@ -4922,9 +4970,9 @@ function submitAbsenMassal(tgl, btn) {
   var oldText = beginBtnSaving_(btn);
   google.script.run.withSuccessHandler(function (res) {
     closeModal();
-    alert('Absen tersimpan untuk ' + res.total + ' siswa (data baru: ' + res.added + ', diperbarui: ' + res.updated + ').');
-    STATE.absenAllRows = null;
     var aa = STATE.absenActive;
+    alert('Absen tersimpan untuk ' + res.total + ' siswa (data baru: ' + res.added + ', diperbarui: ' + res.updated + ').' + absenMassalRincian_(tgl, list, aa.bulan));
+    STATE.absenAllRows = null;
     showAbsenBulan(aa.semKey, aa.semLabel, aa.bulan.label);
   }).withFailureHandler(function (err) {
     endBtnSaving_(btn, oldText);
@@ -5109,6 +5157,150 @@ function exportAbsenPdf() {
     endBtnSaving_(btn, oldText);
     alert('Gagal export PDF: ' + err.message);
   }).exportAbsenPdf(STATE.token, aa.semLabel, aa.bulan.label, aa.bulan.bulan, aa.bulan.tahun);
+}
+
+
+// ---------- REKAP ABSEN 6 BULAN (1 SEMESTER, SEMUA SISWA) ----------
+// Menghitung jumlah Hadir/Sakit/Izin/Alpa tiap siswa per bulan dalam satu
+// semester (6 bulan) + total & persen kehadiran. Murni di sisi tampilan:
+// memakai data Absen yang sama (getModuleData 'absen'), tanpa mengubah data.
+function absenYmKey_(tanggal) {
+  var m = /^(\d{4})-(\d{2})-\d{2}/.exec(String(tanggal || ''));
+  if (m) return Number(m[1]) + '-' + Number(m[2]);
+  var d = new Date(tanggal);
+  return isNaN(d.getTime()) ? '' : d.getFullYear() + '-' + (d.getMonth() + 1);
+}
+
+function rekapEsc_(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function buildRekapAbsenSemester_(rows, sem) {
+  var monthIdx = {}, hariSet = [];
+  sem.months.forEach(function (m, i) { monthIdx[m.tahun + '-' + m.bulan] = i; hariSet.push({}); });
+  var list = [], byNisn = {};
+  (STATE.siswaList || []).forEach(function (s) {
+    var o = { nisn: String(s.NISN), nama: s.Nama, bln: sem.months.map(function () { return { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }; }) };
+    byNisn[o.nisn] = o; list.push(o);
+  });
+  (rows || []).forEach(function (r) {
+    var i = monthIdx[absenYmKey_(r.Tanggal)];
+    if (i === undefined) return;
+    var n = String(r.NISN);
+    if (!byNisn[n]) { // siswa sudah tidak ada di Data Siswa, tapi datanya masih ada
+      byNisn[n] = { nisn: n, nama: r.Nama || n, bln: sem.months.map(function () { return { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }; }) };
+      list.push(byNisn[n]);
+    }
+    if (byNisn[n].bln[i][r.Status] !== undefined) byNisn[n].bln[i][r.Status]++;
+    hariSet[i][String(r.Tanggal).slice(0, 10)] = true;
+  });
+  list.forEach(function (o) {
+    o.tot = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+    o.bln.forEach(function (b) { ['Hadir', 'Sakit', 'Izin', 'Alpa'].forEach(function (k) { o.tot[k] += b[k]; }); });
+    var all = o.tot.Hadir + o.tot.Sakit + o.tot.Izin + o.tot.Alpa;
+    o.persen = all ? Math.round(o.tot.Hadir * 1000 / all) / 10 : null;
+  });
+  return { list: list, hari: hariSet.map(function (h) { return Object.keys(h).length; }) };
+}
+
+function rekapBulanShort_(label) {
+  var p = label.split(' ');
+  return p[0].slice(0, 3) + ' ' + String(p[1] || '').slice(2);
+}
+
+function rekapPersenText_(p) { return p === null ? '-' : String(p).replace('.', ',') + '%'; }
+
+function renderRekapAbsenTable_(rk, sem, forPrint) {
+  var K = ['Hadir', 'Sakit', 'Izin', 'Alpa'], KS = ['H', 'S', 'I', 'A'];
+  var h = '<table class="rekap-sem-table"><thead><tr><th rowspan="2">No</th><th rowspan="2">NISN</th><th rowspan="2">Nama Siswa</th>';
+  sem.months.forEach(function (m, i) {
+    h += '<th colspan="4">' + rekapBulanShort_(m.label) + '<br><span style="font-weight:400">' + rk.hari[i] + ' hari</span></th>';
+  });
+  h += '<th colspan="4" class="tot">TOTAL</th><th rowspan="2" class="tot">% Hadir</th></tr><tr>';
+  sem.months.forEach(function () { KS.forEach(function (x) { h += '<th>' + x + '</th>'; }); });
+  KS.forEach(function (x) { h += '<th class="tot">' + x + '</th>'; });
+  h += '</tr></thead><tbody>';
+  if (rk.list.length === 0) {
+    h += '<tr><td colspan="' + (3 + sem.months.length * 4 + 5) + '" style="color:#888">Belum ada Data Siswa.</td></tr>';
+  }
+  var sumB = sem.months.map(function () { return { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }; });
+  var sumT = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+  rk.list.forEach(function (o, idx) {
+    h += '<tr><td>' + (idx + 1) + '</td><td>' + rekapEsc_(o.nisn) + '</td><td class="nm">' + rekapEsc_(o.nama) + '</td>';
+    o.bln.forEach(function (b, i) {
+      K.forEach(function (k) { sumB[i][k] += b[k]; h += '<td>' + (b[k] || '') + '</td>'; });
+    });
+    K.forEach(function (k) { sumT[k] += o.tot[k]; h += '<td class="tot">' + o.tot[k] + '</td>'; });
+    h += '<td class="tot' + (o.persen !== null && o.persen < 80 ? ' rekap-low' : '') + '">' + rekapPersenText_(o.persen) + '</td></tr>';
+  });
+  if (rk.list.length) {
+    var allT = sumT.Hadir + sumT.Sakit + sumT.Izin + sumT.Alpa;
+    h += '</tbody><tfoot><tr><td colspan="3">JUMLAH</td>';
+    sumB.forEach(function (b) { K.forEach(function (k) { h += '<td>' + b[k] + '</td>'; }); });
+    K.forEach(function (k) { h += '<td class="tot">' + sumT[k] + '</td>'; });
+    h += '<td class="tot">' + rekapPersenText_(allT ? Math.round(sumT.Hadir * 1000 / allT) / 10 : null) + '</td></tr></tfoot></table>';
+  } else {
+    h += '</tbody></table>';
+  }
+  return h;
+}
+
+function showRekapAbsenSemester(semKey, semLabel) {
+  var sem = ABSEN_SEMESTER_LIST.filter(function (s) { return s.key === semKey; })[0];
+  STATE.rekapSem = { semKey: semKey, semLabel: semLabel };
+  var content = document.getElementById('content');
+  content.innerHTML = '<div class="card"><div class="loading">Menghitung rekap...</div></div>';
+  function render() {
+    var rows = STATE.absenAllRows || [];
+    var rk = buildRekapAbsenSemester_(rows, sem);
+    var rangeTxt = sem.months[0].label + ' s/d ' + sem.months[sem.months.length - 1].label;
+    var html = '<div class="card">';
+    html += '<div class="toolbar">';
+    html += '<button class="btn secondary" onclick="showAbsenSemester(\'' + semKey + '\',\'' + semLabel + '\')">← Daftar Bulan</button>';
+    html += '<span class="cp-active-label">Rekap Absen • ' + semLabel + '</span>';
+    html += '<button class="btn secondary" onclick="printRekapAbsenSemester()">🖨️ Cetak / Simpan PDF</button>';
+    html += '</div>';
+    html += '<p style="color:var(--muted);font-size:12px;margin:0 0 8px">' + rangeTxt + ' • H = Hadir, S = Sakit, I = Izin, A = Alpa • "hari" = jumlah tanggal yang sudah diabsen • persen kehadiran di bawah 80% berwarna merah.</p>';
+    html += '<div class="rekap-sem-wrap">' + renderRekapAbsenTable_(rk, sem) + '</div></div>';
+    content.innerHTML = html;
+  }
+  if (STATE.absenAllRows) { render(); return; }
+  google.script.run.withSuccessHandler(function (rows) { STATE.absenAllRows = rows; render(); })
+    .withFailureHandler(handleAuthError).getModuleData(STATE.token, 'absen');
+}
+
+// Cetak rekap (A4 landscape) lewat jendela baru; di dialog cetak pilih
+// "Simpan sebagai PDF" kalau mau jadi file.
+function printRekapAbsenSemester() {
+  var rs = STATE.rekapSem;
+  if (!rs) return;
+  var sem = ABSEN_SEMESTER_LIST.filter(function (s) { return s.key === rs.semKey; })[0];
+  var rk = buildRekapAbsenSemester_(STATE.absenAllRows || [], sem);
+  var c = STATE.config || {};
+  var bulanNama = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  var t = new Date();
+  var tglCetak = t.getDate() + ' ' + bulanNama[t.getMonth()] + ' ' + t.getFullYear();
+  var css = '@page{size:A4 landscape;margin:10mm}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}' +
+    'h2,h3{text-align:center;margin:0}h2{font-size:15px}h3{font-size:12px;font-weight:400;margin-bottom:8px}' +
+    '.rekap-sem-table{border-collapse:collapse;width:100%;font-size:8.5px}' +
+    '.rekap-sem-table th,.rekap-sem-table td{border:1px solid #000;padding:2px 3px;text-align:center}' +
+    '.rekap-sem-table td.nm{text-align:left;white-space:nowrap}.rekap-sem-table thead th{background:#e6e6e6}' +
+    '.rekap-sem-table tfoot td{font-weight:700;background:#f0f0f0}.rekap-sem-table .tot{background:#f6f6f6}' +
+    '.rekap-low{font-weight:700}.ttd{display:flex;justify-content:space-between;margin:18px 40px 0;font-size:11px}' +
+    '.ttd div{text-align:center;width:260px}.ttd .sp{height:50px}';
+  var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap Absen ' + rekapEsc_(rs.semLabel) + '</title><style>' + css + '</style></head><body>' +
+    '<h2>REKAPITULASI KEHADIRAN SISWA — ' + rekapEsc_(rs.semLabel).toUpperCase() + '</h2>' +
+    '<h3>' + rekapEsc_(c.Nama_Sekolah || '') + (c.Kelas ? ' • Kelas ' + rekapEsc_(c.Kelas) : '') + (c.Tahun_Ajaran ? ' • Tahun Ajaran ' + rekapEsc_(c.Tahun_Ajaran) : '') +
+    ' • ' + sem.months[0].label + ' s/d ' + sem.months[sem.months.length - 1].label + '</h3>' +
+    renderRekapAbsenTable_(rk, sem, true) +
+    '<div class="ttd"><div>Mengetahui,<br>Kepala Sekolah<div class="sp"></div><b><u>' + rekapEsc_(c.Nama_Kepala_Sekolah || '') + '</u></b><br>' + (c.NIP_Kepala_Sekolah ? 'NIP. ' + rekapEsc_(c.NIP_Kepala_Sekolah) : '') + '</div>' +
+    '<div>' + rekapEsc_(tglCetak) + '<br>Wali Kelas<div class="sp"></div><b><u>' + rekapEsc_(c.Wali_Kelas || '') + '</u></b><br>' + (c.NIP_Wali_Kelas ? 'NIP. ' + rekapEsc_(c.NIP_Wali_Kelas) : '') + '</div></div>' +
+    '</body></html>';
+  var w = window.open('', '_blank');
+  if (!w) { alert('Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu klik Cetak lagi.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  w.focus();
+  setTimeout(function () { w.print(); }, 400);
 }
 
 // ---------- DAFTAR NILAI (tombol per-mapel) ----------
