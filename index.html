@@ -99,20 +99,6 @@
     .stat.stat-process{background:#eef1fd;} .stat.stat-process .num{color:#5566d8;}
     .stat.stat-clickable{cursor:pointer;user-select:none;transition:transform .12s ease,box-shadow .12s ease;border:2px solid transparent;}
     .stat.stat-clickable:hover{transform:translateY(-2px);box-shadow:0 4px 10px rgba(63,127,224,.18);}
-    .absen-tgl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:700;}
-    .absen-tgl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px;max-height:330px;overflow-y:auto;padding:2px;}
-    .absen-tgl-card{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--border);border-radius:12px;padding:10px;cursor:pointer;font-family:inherit;color:var(--text);}
-    .absen-tgl-card:hover{border-color:var(--ungu);}
-    .absen-tgl-card.active{border-color:var(--ungu);background:#e9f1fc;}
-    .absen-tgl-card .hari{display:block;font-size:15px;font-weight:700;color:var(--ungu-dark);}
-    .absen-tgl-card .tgl{display:block;font-size:12px;color:var(--muted);margin-bottom:8px;}
-    .absen-tgl-card .angka{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
-    .absen-tgl-card .angka span{display:block;text-align:center;border-radius:6px;padding:4px 0;font-size:10px;}
-    .absen-tgl-card .angka b{display:block;font-size:16px;}
-    .absen-tgl-card .h{background:#e9f7ef;color:#2b7a50;}
-    .absen-tgl-card .s{background:#fff4e6;color:#a85f12;}
-    .absen-tgl-card .i{background:#eaf1ff;color:#2a5fb8;}
-    .absen-tgl-card .a{background:#fdecef;color:#b4233f;}
     .absen-date-tabs-wrap{margin-bottom:14px;background:#e9f1fc;border-radius:12px;padding:10px 12px;}
     .absen-date-tabs-label{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:7px;text-transform:uppercase;letter-spacing:.03em;}
     .absen-date-tabs{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:2px;}
@@ -4683,31 +4669,24 @@ function todayIsoDate() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
-// Kartu statistik per tanggal: hari, tanggal, dan jumlah Hadir/Sakit/Izin/Alpa.
-// Klik kartu untuk menampilkan tabel absen tanggal itu saja.
-function renderAbsenDateCardsHtml(rows, dates, activeDate) {
+function renderAbsenDateTabsHtml(dates, activeDate) {
   if (dates.length === 0) return '';
-  var rekap = {};
-  rows.forEach(function (r) {
-    var iso = String(r.Tanggal).slice(0, 10);
-    var c = rekap[iso] || (rekap[iso] = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 });
-    if (c[r.Status] !== undefined) c[r.Status]++;
-  });
-  var html = '<div class="absen-tgl-head"><span>📅 Statistik per Tanggal</span>' +
-    '<button type="button" class="btn small ' + (activeDate === 'ALL' ? '' : 'secondary') + '" onclick="selectAbsenDateTab(\'ALL\')">Semua Tanggal</button></div>';
-  html += '<div class="absen-tgl-grid">';
+  var NAMA_HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  var html = '<div class="absen-date-tabs-wrap">';
+  html += '<div class="absen-date-tabs-label">📅 Pilih Tanggal</div>';
+  html += '<div class="absen-date-tabs">';
+  html += '<button type="button" class="absen-date-tab absen-date-tab-all' + (activeDate === 'ALL' ? ' active' : '') +
+    '" onclick="selectAbsenDateTab(\'ALL\')"><span class="dnum">Semua</span></button>';
+  html += '<div class="absen-date-tabs-sep"></div>';
   dates.forEach(function (iso) {
-    var d = absenDate_(iso), c = rekap[iso];
-    html += '<button type="button" class="absen-tgl-card' + (iso === activeDate ? ' active' : '') +
-      '" aria-pressed="' + (iso === activeDate) + '" onclick="selectAbsenDateTab(\'' + iso + '\')">' +
-      '<span class="hari">' + ABSEN_NAMA_HARI[d.getDay()] + '</span>' +
-      '<span class="tgl">' + d.getDate() + ' ' + ABSEN_NAMA_BULAN[d.getMonth()] + '</span>' +
-      '<span class="angka">' +
-      '<span class="h"><b>' + c.Hadir + '</b>Hadir</span><span class="s"><b>' + c.Sakit + '</b>Sakit</span>' +
-      '<span class="i"><b>' + c.Izin + '</b>Izin</span><span class="a"><b>' + c.Alpa + '</b>Alpa</span>' +
-      '</span></button>';
+    var d = new Date(iso + 'T00:00:00');
+    var hari = Number(iso.slice(8, 10));
+    var dow = NAMA_HARI[d.getDay()];
+    html += '<button type="button" class="absen-date-tab' + (iso === activeDate ? ' active' : '') +
+      '" onclick="selectAbsenDateTab(\'' + iso + '\')" title="' + iso.split('-').reverse().join('/') + '">' +
+      '<span class="dow">' + dow + '</span><span class="dnum">' + hari + '</span></button>';
   });
-  html += '</div>';
+  html += '</div></div>';
   return html;
 }
 
@@ -4739,6 +4718,16 @@ function renderAbsenBulan(rows, jumlah) {
   // itu, klik lagi untuk membatalkan). Angka pada kartu selalu dihitung
   // dari SELURUH data bulan ini (tidak ikut berubah saat difilter).
   var activeAbsenFilter = STATE.absenStatusFilter || null;
+  // Kartu statistik mengikuti tanggal yang dipilih ("Semua" = total sebulan).
+  var aktif = STATE.absenActiveDate;
+  jumlah = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+  rows.forEach(function (r) {
+    if (aktif !== 'ALL' && String(r.Tanggal).slice(0, 10) !== aktif) return;
+    if (jumlah[r.Status] !== undefined) jumlah[r.Status]++;
+  });
+  html += renderAbsenDateTabsHtml(dates, aktif);
+  html += '<div style="font-weight:700;margin-bottom:8px">📊 ' +
+    (aktif === 'ALL' ? 'Total ' + aa.bulan.label : absenTanggalLengkap_(aktif)) + '</div>';
   html += '<div class="stat-grid" style="margin-bottom:10px">' +
     stat(jumlah.Hadir, 'Hadir', null, 'absen', activeAbsenFilter === 'Hadir') +
     stat(jumlah.Sakit, 'Sakit', null, 'absen', activeAbsenFilter === 'Sakit') +
@@ -4754,7 +4743,6 @@ function renderAbsenBulan(rows, jumlah) {
   html += '<div id="absenSkorKreditBox"></div>';
   html += '<div id="absenFormArea"></div>';
   html += '<div id="absenImportArea"></div>';
-  html += renderAbsenDateCardsHtml(rows, dates, STATE.absenActiveDate);
   html += '<div style="overflow-x:auto"><table><thead><tr><th class="edit-only" style="width:32px"><input type="checkbox" onchange="toggleAllCheckboxes(this,\'absenRowCheck\')"></th><th>NISN</th><th>Nama</th><th>Tanggal</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>Keterangan</th><th class="edit-only">Aksi</th></tr></thead><tbody id="absenTableBody">' + renderAbsenRowsHtml(getFilteredAbsenRows(rows)) + '</tbody></table></div></div>';
   content.innerHTML = html;
 }
