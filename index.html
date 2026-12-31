@@ -4735,16 +4735,94 @@ function confirmProsemImport(mapelKey) {
 }
 
 // ---------- EXPORT PDF Program Semester (per mapel) ----------
+// Kalender semester 2 (tahun ajaran 2026/2027): ubah di sini bila kalender berubah.
+// Kunci = "nomorBulan-minggu", minggu dihitung berdasarkan hari Senin.
+var PROSEM_AGENDA_ = {
+  '2-2': ['LMP', '#e60000'], '3-2': ['LIF', '#e60000'], '5-4': ['CAD', '#c6e0b4'],
+  '5-5': ['SAS', '#ffc000'], '6-1': ['SAS', '#ffc000'], '6-2': ['JEDA', '#d9b3ff'],
+  '6-3': ['', '#e60000'], '6-4': ['', '#e60000']
+};
+var PROSEM_KET_ = 'LMP = Libur Menyambut Puasa Ramadan (8–12 Feb 2027); LIF = Libur Idul Fitri (8–12 Mar 2027); ' +
+  'CAD = pekan cadangan: penguatan, remedial, dan pengayaan (24–28 Mei 2027); SAS = Sumatif Akhir Semester Kelas I–V (31 Mei–8 Jun 2027); ' +
+  'JEDA = jeda semester dan pembagian rapor (9–18 Jun 2027); merah polos = libur akhir tahun ajaran; ';
+
+function prosemAdaPekan_(idx, n) {
+  var y = idx < 6 ? 2026 : 2027, m = (6 + idx) % 12;
+  var senin1 = 1 + (8 - new Date(y, m, 1).getDay()) % 7;
+  return senin1 + (n - 1) * 7 <= new Date(y, m + 1, 0).getDate();
+}
+
+function prosemCetakHtml_(rows, mapelLabel) {
+  var esc = function (s) { return prosemEsc_(s).replace(/\n/g, '<br>'); };
+  var halaman = [1, 2].map(function (sem) {
+    var awal = sem === 1 ? 0 : 6;
+    var bulan = BULAN_SEMESTER_LIST.slice(awal, awal + 6);
+    var babs = [], peta = {};
+    rows.forEach(function (r) {
+      var i = bulan.indexOf(prosemBulanNorm_(r.Bulan));
+      if (i === -1) return;
+      var bab = String(r.Bab_Materi || '-'), tp = String(r.Tujuan_Pembelajaran || '');
+      var b = peta['b' + bab];
+      if (!b) { b = peta['b' + bab] = { bab: bab, tp: [], jp: {}, x: {}, urut: i * 10 }; babs.push(b); }
+      if (b.tp.indexOf(tp) === -1) b.tp.push(tp);
+      b.jp['t' + tp] = parseInt(String(r.Alokasi_Waktu || '').match(/\d+/), 10) || 0;
+      (String(r.Minggu || '').match(/\d+/g) || []).forEach(function (n) {
+        b.x[i + '-' + n] = true;
+        b.urut = Math.min(b.urut, i * 10 + Number(n));
+      });
+    });
+    if (!babs.length) return '';
+    babs.sort(function (a, b) { return a.urut - b.urut; });
+    var h = '<section><h1>PROGRAM SEMESTER KURIKULUM MERDEKA TAHUN PELAJARAN 2026/2027</h1>' +
+      '<div class="id">Satuan Pendidikan : SD Negeri Garuda Kota Makassar<br>Kelas/Semester : IV (Empat) / ' + sem +
+      '<br>Mata Pelajaran : ' + esc(mapelLabel) + '</div><table><colgroup><col style="width:3%"><col style="width:19%"><col style="width:23%"><col style="width:4%">';
+    for (var c = 0; c < 30; c++) h += '<col style="width:1.7%">';
+    h += '</colgroup><thead><tr><th rowspan="2">No</th><th rowspan="2">Materi Pokok</th><th rowspan="2">Tujuan Pembelajaran</th><th rowspan="2">Jlh JP</th>';
+    bulan.forEach(function (bl) { h += '<th colspan="5">' + bl.split(' ')[0] + '</th>'; });
+    h += '</tr><tr>';
+    bulan.forEach(function () { for (var n = 1; n <= 5; n++) h += '<th>' + n + '</th>'; });
+    h += '</tr></thead><tbody>';
+    babs.forEach(function (b, no) {
+      var jp = Object.keys(b.jp).reduce(function (s, k) { return s + b.jp[k]; }, 0);
+      h += '<tr><td class="c">' + (no + 1) + '</td><td><b>' + esc(b.bab) + '</b></td><td><ol>' +
+        b.tp.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol></td><td class="c">' + (jp || '') + '</td>';
+      bulan.forEach(function (bl, i) {
+        for (var n = 1; n <= 5; n++) {
+          var ag = sem === 2 ? PROSEM_AGENDA_[(i + 1) + '-' + n] : null;
+          var x = b.x[i + '-' + n];
+          var warna = ag ? ag[1] : !prosemAdaPekan_(awal + i, n) ? '#bfbfbf' : i % 2 === 0 ? '#d9d9d9' : '';
+          var isi = x ? 'X' : (ag && no === 0 ? ag[0].split('').join('<br>') : '');
+          h += '<td class="m"' + (warna ? ' style="background:' + warna + '"' : '') + '>' + isi + '</td>';
+        }
+      });
+      h += '</tr>';
+    });
+    return h + '</tbody></table><p>Keterangan: X = pekan pelaksanaan pembelajaran; ' + (sem === 2 ? PROSEM_KET_ : '') +
+      'kotak abu tua = tidak ada pekan tersebut (pekan dihitung berdasarkan hari Senin).</p></section>';
+  }).join('');
+  return '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Program Semester ' + prosemEsc_(mapelLabel) + '</title><style>' +
+    '@page{size:A4 landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}' +
+    'body{font-family:Cambria,"Times New Roman",serif;font-size:10px;margin:0;padding:8px;background:#fff;color:#000}' +
+    'h1{text-align:center;font-size:14px}.id{font-size:12px;margin-bottom:8px}table{width:100%;border-collapse:collapse;table-layout:fixed}' +
+    'th,td{border:1px solid #000;padding:2px 3px;vertical-align:top;overflow-wrap:break-word}th{vertical-align:middle}' +
+    'td.c{text-align:center;vertical-align:middle}td.m{text-align:center;vertical-align:middle;padding:0;font-weight:bold}' +
+    'ol{margin:0;padding-left:14px}tr{break-inside:avoid}section+section{break-before:page}@media print{button{display:none}}</style></head><body>' +
+    (halaman ? '<button onclick="window.print()">Cetak / Simpan PDF</button>' + halaman : '<p>Belum ada data untuk mapel ini.</p>') +
+    '</body></html>';
+}
+
 function exportProsemPdf(mapelKey, mapelLabel) {
-  var btn = document.getElementById('btnExportProsemPdf');
-  if (btn.dataset.pdfUrl) { bukaTabPdf_(btn.dataset.pdfUrl); return; }
-  var oldText = beginBtnSaving_(btn, 'Membuat PDF...');
-  google.script.run.withSuccessHandler(function (res) {
-    bukaPdfHasil(btn, res.downloadUrl, res.filename);
+  var w = window.open('', '_blank');
+  if (!w) { alert('Izinkan pop-up untuk membuka halaman cetak.'); return; }
+  w.document.write('Menyiapkan halaman cetak...');
+  google.script.run.withSuccessHandler(function (rows) {
+    w.document.open();
+    w.document.write(prosemCetakHtml_(rows.filter(function (r) { return r.Mapel === mapelKey; }), mapelLabel));
+    w.document.close();
   }).withFailureHandler(function (err) {
-    endBtnSaving_(btn, oldText);
-    alert('Gagal export PDF: ' + err.message);
-  }).exportProgramSemesterPdf(STATE.token, mapelKey, mapelLabel);
+    w.close();
+    alert('Gagal membuat halaman cetak: ' + err.message);
+  }).getModuleData(STATE.token, 'promes');
 }
 
 // ---------- JURNAL HARIAN GURU (tombol Semester > tombol Bulan) ----------
