@@ -2817,6 +2817,7 @@ function navigateTo(key, label) {
   if (key === 'promes') return showProgramSemester();
   if (key === 'atp') return showAtp();
   if (key === 'kktp') return showKktp();
+  if (key === 'agenda_mengajar') return showAgenda();
   if (PER_MAPEL_GENERIC_KEYS.indexOf(key) !== -1) return showPerMapelGeneric(key);
   if (key === 'jurnal') return showJurnalHarian();
   if (key === 'absen') return showAbsenHarian();
@@ -2826,6 +2827,7 @@ function navigateTo(key, label) {
   if (key === 'sertifikat_pelatihan') return showSertifikatPelatihan();
   if (key === 'laporan') return showLaporan();
   if (key === 'pengaturan') return showPengaturan();
+  if (key === 'catatan_kegiatan') return showCatatanKegiatan();
   showModule(key);
 }
 
@@ -3013,6 +3015,282 @@ function hapusSertifikatPelatihanRow(rowNum) {
     }).withFailureHandler(function (err) { hideLoading(); handleAuthError(err); })
       .hapusSertifikatPelatihan(STATE.token, rowNum);
   }, { title: 'Hapus' + (r ? ' "' + ringkasTeks_(r.Nama_Pelatihan, 40) + '"' : ' sertifikat ini') + '?' });
+}
+
+// ================== CATATAN KEGIATAN (DENGAN FOTO) ==================
+var CK_FIELDS_ = [
+  ['Tanggal', 'Tanggal *', 'date'], ['Nama_Kegiatan', 'Nama Kegiatan *', 'text'], ['Tempat', 'Tempat', 'text'],
+  ['Peserta', 'Peserta', 'area'], ['Uraian', 'Uraian Kegiatan', 'area'],
+  ['Hasil_Tindak_Lanjut', 'Hasil & Tindak Lanjut', 'area'], ['Keterangan', 'Keterangan', 'area']
+];
+
+function showCatatanKegiatan() {
+  var content = document.getElementById('content');
+  content.innerHTML = '<div class="card"><div class="loading">Memuat catatan kegiatan...</div></div>';
+  var myNav = STATE.navToken;
+  google.script.run.withSuccessHandler(function (rows) {
+    if (myNav !== STATE.navToken) return;
+    STATE.ckRows = (rows || []).slice().sort(function (a, b) { return String(b.Tanggal).localeCompare(String(a.Tanggal)); });
+    content.innerHTML = '<div class="card"><div class="toolbar action-toolbar">' +
+      '<button class="btn edit-only" onclick="openCatatanKegiatanForm()">+ Tambah Catatan</button>' +
+      '<button class="btn secondary" id="btnPdfCk" onclick="exportCatatanKegiatan()">🖨️ Export PDF</button></div>' +
+      '<div class="toolbar"><input type="text" placeholder="🔍 Cari kegiatan..." style="max-width:280px" oninput="filterCatatanKegiatan(this.value)"></div>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Foto</th><th>Tanggal</th><th>Kegiatan</th><th>Uraian</th><th>Hasil &amp; Tindak Lanjut</th><th class="edit-only">Aksi</th></tr></thead>' +
+      '<tbody id="ckBody">' + ckRowsHtml_('') + '</tbody></table></div></div>';
+  }).withFailureHandler(handleAuthError).getCatatanKegiatan(STATE.token);
+}
+
+function ckRowsHtml_(q) {
+  q = String(q || '').toLowerCase();
+  var rows = (STATE.ckRows || []).filter(function (r) {
+    return CK_FIELDS_.map(function (f) { return r[f[0]]; }).join(' ').toLowerCase().indexOf(q) !== -1;
+  });
+  if (!rows.length) return '<tr><td colspan="6" style="color:var(--muted)">Belum ada catatan.</td></tr>';
+  var teks = function (v) { return spEsc_(v).replace(/\n/g, '<br>'); };
+  return rows.map(function (r) {
+    var id = encodeURIComponent(r.Foto_Id || '');
+    var foto = id ? '<a href="https://drive.google.com/file/d/' + id + '/view" target="_blank" rel="noopener">' +
+      '<img src="https://drive.google.com/thumbnail?id=' + id + '&sz=w240" alt="Foto ' + spEsc_(r.Nama_Kegiatan) +
+      '" style="width:96px;height:72px;object-fit:cover;border-radius:6px"></a>' : '-';
+    var info = [r.Tempat, r.Peserta, r.Keterangan].filter(String).map(teks).join('<br>');
+    return '<tr><td>' + foto + '</td><td>' + spEsc_(spTanggal_(r.Tanggal)) + '</td>' +
+      '<td><b>' + spEsc_(r.Nama_Kegiatan) + '</b><br><small>' + info + '</small></td>' +
+      '<td>' + teks(r.Uraian) + '</td><td>' + teks(r.Hasil_Tindak_Lanjut) + '</td>' +
+      '<td class="row-actions edit-only"><button class="btn small secondary" onclick="openCatatanKegiatanForm(' + Number(r._row) + ')">Edit</button>' +
+      '<button class="btn small danger" onclick="hapusCatatanKegiatanRow(' + Number(r._row) + ')">Hapus</button></td></tr>';
+  }).join('');
+}
+
+function filterCatatanKegiatan(q) { document.getElementById('ckBody').innerHTML = ckRowsHtml_(q); }
+
+function openCatatanKegiatanForm(rowNum) {
+  var r = (STATE.ckRows || []).filter(function (x) { return Number(x._row) === Number(rowNum); })[0];
+  var html = '<div style="min-width:min(82vw,520px)"><h3 class="modal-title">' + (r ? '✏️ Edit' : '+ Tambah') + ' Catatan Kegiatan</h3>';
+  CK_FIELDS_.forEach(function (f) {
+    var v = spEsc_(r ? r[f[0]] : (f[2] === 'date' ? todayDateStr_() : ''));
+    html += '<div style="margin-bottom:10px"><label>' + spEsc_(f[1]) + '</label>' + (f[2] === 'area'
+      ? '<textarea id="ck_' + f[0] + '" rows="2">' + v + '</textarea>'
+      : '<input type="' + f[2] + '" id="ck_' + f[0] + '" value="' + v + '">') + '</div>';
+  });
+  html += '<div style="margin-bottom:12px"><label>Foto Dokumentasi' + (r && r.Foto_Id ? ' (kosongkan jika tidak diganti)' : '') +
+    '</label><input type="file" id="ck_Foto" accept="image/*"></div>' +
+    '<div class="toolbar"><button class="btn" onclick="submitCatatanKegiatan(' + (r ? Number(r._row) : 'null') + ', this)">Simpan</button>' +
+    '<button class="btn secondary" onclick="closeModal()">Batal</button></div></div>';
+  openModal(html);
+}
+
+// Foto diperkecil dulu (sisi terpanjang 1600px) supaya cepat diunggah dari HP.
+function ckKecilkanFoto_(file, selesai) {
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function () {
+    var skala = Math.min(1, 1600 / Math.max(img.width, img.height));
+    var c = document.createElement('canvas');
+    c.width = Math.round(img.width * skala);
+    c.height = Math.round(img.height * skala);
+    var g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    selesai(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); alert('Foto tidak bisa dibaca. Gunakan JPG atau PNG.'); };
+  img.src = url;
+}
+
+function submitCatatanKegiatan(rowNum, btn) {
+  var data = {};
+  CK_FIELDS_.forEach(function (f) { data[f[0]] = document.getElementById('ck_' + f[0]).value.trim(); });
+  if (!data.Tanggal || !data.Nama_Kegiatan) { alert('Tanggal dan Nama Kegiatan wajib diisi.'); return; }
+  var file = document.getElementById('ck_Foto').files[0];
+  function kirim(base64) {
+    var lama = beginBtnSaving_(btn, base64 ? 'Mengunggah...' : 'Menyimpan...');
+    google.script.run.withSuccessHandler(function () {
+      endBtnSaving_(btn, lama);
+      closeModal();
+      showCatatanKegiatan();
+    }).withFailureHandler(function (err) {
+      endBtnSaving_(btn, lama);
+      handleAuthError(err);
+    }).simpanCatatanKegiatan(STATE.token, rowNum, data, base64, file ? file.name.replace(/\.\w+$/, '') + '.jpg' : '');
+  }
+  if (file) ckKecilkanFoto_(file, kirim); else kirim('');
+}
+
+function hapusCatatanKegiatanRow(rowNum) {
+  showConfirm('Catatan beserta fotonya akan dihapus.', function () {
+    showLoading('Menghapus...');
+    google.script.run.withSuccessHandler(function () { hideLoading(); showCatatanKegiatan(); })
+      .withFailureHandler(function (err) { hideLoading(); handleAuthError(err); })
+      .hapusCatatanKegiatan(STATE.token, rowNum);
+  }, { title: 'Hapus catatan ini?' });
+}
+
+function exportCatatanKegiatan() {
+  var btn = document.getElementById('btnPdfCk');
+  if (btn.dataset.pdfUrl) { bukaTabPdf_(btn.dataset.pdfUrl); return; }
+  var lama = beginBtnSaving_(btn, 'Membuat PDF...');
+  google.script.run.withSuccessHandler(function (res) { bukaPdfHasil(btn, res.downloadUrl, res.filename); })
+    .withFailureHandler(function (err) { endBtnSaving_(btn, lama); alert('Gagal export PDF: ' + err.message); })
+    .exportCatatanKegiatanPdf(STATE.token);
+}
+
+// ================== AGENDA MENGAJAR OTOMATIS ==================
+var AG = { rows: [], mapel: null, label: '', sem: '1', filter: 'semua' };
+
+function agMuat_(lanjut) {
+  var content = document.getElementById('content');
+  var myNav = STATE.navToken;
+  content.innerHTML = '<div class="card"><div class="loading">Memuat agenda...</div></div>';
+  google.script.run.withSuccessHandler(function (rows) {
+    if (myNav !== STATE.navToken) return;
+    AG.rows = rows || [];
+    lanjut();
+  }).withFailureHandler(handleAuthError).getAgendaMengajar(STATE.token);
+}
+function agSemesterDari_(iso) { return Number(String(iso).slice(5, 7)) >= 7 ? '1' : '2'; }
+function agTelat_(r) { return r.Status_Ajar !== 'Terlaksana' && String(r.Tanggal) < todayDateStr_(); }
+function agUrut_(a, b) { return String(a.Tanggal).localeCompare(String(b.Tanggal)); }
+
+function showAgenda() {
+  AG.mapel = null;
+  AG.sem = agSemesterDari_(todayDateStr_());
+  agMuat_(agHalamanDepan_);
+}
+
+function agHalamanDepan_() {
+  var stats = {};
+  MAPEL_TOMBOL.forEach(function (mp) {
+    var rows = AG.rows.filter(function (r) { return r.Mapel === mp.key && agSemesterDari_(r.Tanggal) === AG.sem; });
+    var sudah = rows.filter(function (r) { return r.Status_Ajar === 'Terlaksana'; }).length;
+    stats[mp.key] = rows.length
+      ? { empty: false, stats: ['✅ ' + sudah + '/' + rows.length + ' terlaksana', '⚠️ ' + rows.filter(agTelat_).length + ' tertunda'] }
+      : { empty: true };
+  });
+  var hariIni = AG.rows.filter(function (r) { return r.Tanggal === todayDateStr_(); });
+  document.getElementById('content').innerHTML = '<div class="card"><h3 style="margin-top:0">Jadwal hari ini</h3>' +
+    agTabel_(hariIni, true) + '</div><div class="card">' + renderMapelCardsGrid(stats, 'showAgendaMapel') + '</div>';
+}
+
+function showAgendaMapel(key, label) {
+  AG.mapel = key; AG.label = label; AG.filter = 'semua';
+  agMapel_();
+}
+
+function agMapel_() {
+  var semua = AG.rows.filter(function (r) { return r.Mapel === AG.mapel && agSemesterDari_(r.Tanggal) === AG.sem; }).sort(agUrut_);
+  var sudah = semua.filter(function (r) { return r.Status_Ajar === 'Terlaksana'; }).length;
+  var telat = semua.filter(agTelat_).length;
+  var tampil = semua.filter(function (r) {
+    if (AG.filter === 'sudah') return r.Status_Ajar === 'Terlaksana';
+    if (AG.filter === 'telat') return agTelat_(r);
+    return true;
+  });
+  var opsi = function (v, t, pilih) { return '<option value="' + v + '"' + (v === pilih ? ' selected' : '') + '>' + t + '</option>'; };
+  document.getElementById('content').innerHTML = '<div class="card">' +
+    '<div class="toolbar"><button class="btn secondary" onclick="showAgenda()">← Daftar Mapel</button><span class="cp-active-label">' + spEsc_(AG.label) + '</span></div>' +
+    '<p>Terlaksana <b>' + sudah + ' dari ' + semua.length + '</b> pertemuan (' + (semua.length ? Math.round(sudah * 100 / semua.length) : 0) + '%). Tertunda: <b>' + telat + '</b>.</p>' +
+    '<div class="toolbar"><select onchange="AG.sem=this.value;agMapel_()">' + opsi('1', 'Semester 1', AG.sem) + opsi('2', 'Semester 2', AG.sem) + '</select>' +
+    '<select onchange="AG.filter=this.value;agMapel_()">' + opsi('semua', 'Semua pertemuan', AG.filter) + opsi('telat', 'Tertunda', AG.filter) + opsi('sudah', 'Terlaksana', AG.filter) + '</select></div>' +
+    '<div class="toolbar action-toolbar"><button class="btn edit-only" onclick="openAgendaOtomatis()">⚙️ Buat Jadwal Otomatis</button>' +
+    '<button class="btn secondary edit-only" onclick="openAgendaForm()">+ Tambah Manual</button>' +
+    '<button class="btn secondary" id="btnPdfAg" onclick="exportAgenda()">🖨️ Export PDF</button></div>' +
+    agTabel_(tampil, false) + '</div>';
+}
+
+function agTabel_(rows, depan) {
+  if (!rows.length) return '<p style="color:var(--muted)">Belum ada jadwal.</p>';
+  var teks = function (v) { return spEsc_(v).replace(/\n/g, '<br>'); };
+  return '<div style="overflow-x:auto"><table><thead><tr><th>Diajarkan</th><th>' + (depan ? 'Mapel' : 'Pert.') + '</th><th>Tanggal</th><th>Materi &amp; TP</th>' +
+    (depan ? '' : '<th>Rencana / Keterangan</th><th class="edit-only">Aksi</th>') + '</tr></thead><tbody>' + rows.map(function (r) {
+      var n = Number(r._row), sudah = r.Status_Ajar === 'Terlaksana';
+      var mp = MAPEL_TOMBOL.filter(function (m) { return m.key === r.Mapel; })[0];
+      return '<tr><td style="text-align:center"><input type="checkbox" aria-label="Sudah diajarkan" style="width:22px;height:22px"' +
+        (sudah ? ' checked' : '') + (isViewOnly() ? ' disabled' : '') + ' onchange="agCeklis(' + n + ', this)"></td>' +
+        '<td>' + spEsc_(depan ? (mp ? mp.label : r.Mapel) : r.Pertemuan) + '</td>' +
+        '<td>' + spEsc_(spTanggal_(r.Tanggal)) + '<br><small>' + spEsc_(r.Waktu) + (agTelat_(r) ? '<br>⚠️ Tertunda' : '') + '</small></td>' +
+        '<td><b>' + teks(r.Bab_Materi) + '</b><br>' + teks(r.Tujuan_Pembelajaran) + '</td>' +
+        (depan ? '' : '<td>' + teks(r.Rencana_Kegiatan) + '<br><small>' + teks(r.Keterangan) + '</small></td>' +
+          '<td class="row-actions edit-only"><button class="btn small secondary" onclick="openAgendaForm(' + n + ')">Edit</button>' +
+          '<button class="btn small danger" onclick="agHapus(' + n + ')">Hapus</button></td>') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+}
+
+function agCari_(n) { return AG.rows.filter(function (r) { return Number(r._row) === Number(n); })[0]; }
+function agSegarkan_() { agMuat_(AG.mapel ? agMapel_ : agHalamanDepan_); }
+
+function agCeklis(n, box) {
+  var r = agCari_(n), sudah = box.checked;
+  box.disabled = true;
+  google.script.run.withSuccessHandler(function () {
+    r.Status_Ajar = sudah ? 'Terlaksana' : '';
+    if (AG.mapel) agMapel_(); else agHalamanDepan_();
+  }).withFailureHandler(function (err) { box.disabled = false; box.checked = !sudah; handleAuthError(err); })
+    .setStatusAgenda(STATE.token, n, r.Mapel, r.Tanggal, sudah, todayDateStr_());
+}
+
+function openAgendaOtomatis() {
+  openModal('<div style="min-width:min(82vw,480px)"><h3 class="modal-title">Buat Jadwal Otomatis</h3>' +
+    '<p style="font-size:13px">' + spEsc_(AG.label) + ', Semester ' + AG.sem + '. Jadwal yang sudah diceklis atau sudah diberi catatan tidak diubah.</p>' +
+    '<label>Tanggal libur (satu per baris)</label><textarea id="ag_libur" rows="5" placeholder="17/08/2026&#10;21/12/2026 - 02/01/2027"></textarea>' +
+    '<div class="toolbar" style="margin-top:12px"><button class="btn" onclick="agBuat(this)">Buat Jadwal</button><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
+}
+
+function agBuat(btn) {
+  var lama = beginBtnSaving_(btn, 'Menyusun...');
+  google.script.run.withSuccessHandler(function (res) {
+    endBtnSaving_(btn, lama);
+    closeModal();
+    showAlert(res.added + ' pertemuan dibuat.' + (res.skipped.length ? ' Tidak terjadwal (tidak ada hari mengajar): ' + res.skipped.join(', ') + '.' : ''));
+    agSegarkan_();
+  }).withFailureHandler(function (err) { endBtnSaving_(btn, lama); handleAuthError(err); })
+    .buatAgendaOtomatis(STATE.token, AG.mapel, AG.sem, document.getElementById('ag_libur').value);
+}
+
+var AG_FIELDS_ = [['Tanggal', 'Tanggal', 'date'], ['Pertemuan', 'Pertemuan ke-', 'number'], ['Waktu', 'Waktu', 'text'],
+  ['Bab_Materi', 'Bab / Materi', 'area'], ['Tujuan_Pembelajaran', 'Tujuan Pembelajaran', 'area'],
+  ['Rencana_Kegiatan', 'Rencana Kegiatan', 'area'], ['Keterangan', 'Keterangan / Evaluasi', 'area']];
+
+function openAgendaForm(n) {
+  var r = n ? agCari_(n) : null;
+  var html = '<div style="min-width:min(82vw,520px)"><h3 class="modal-title">' + (r ? 'Edit' : 'Tambah') + ' Agenda</h3>';
+  AG_FIELDS_.forEach(function (f) {
+    var v = spEsc_(r ? r[f[0]] : (f[2] === 'date' ? todayDateStr_() : ''));
+    html += '<div style="margin-bottom:8px"><label>' + f[1] + '</label>' + (f[2] === 'area'
+      ? '<textarea id="ag_' + f[0] + '" rows="2">' + v + '</textarea>'
+      : '<input type="' + f[2] + '" id="ag_' + f[0] + '" value="' + v + '">') + '</div>';
+  });
+  openModal(html + '<div class="toolbar"><button class="btn" onclick="agSimpan(' + (r ? Number(n) : 'null') + ', this)">Simpan</button><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
+}
+
+function agSimpan(n, btn) {
+  var data = { Mapel: AG.mapel };
+  AG_FIELDS_.forEach(function (f) { data[f[0]] = document.getElementById('ag_' + f[0]).value.trim(); });
+  if (!data.Tanggal) { alert('Tanggal wajib diisi.'); return; }
+  var lama = beginBtnSaving_(btn, 'Menyimpan...');
+  google.script.run.withSuccessHandler(function () { endBtnSaving_(btn, lama); closeModal(); agSegarkan_(); })
+    .withFailureHandler(function (err) { endBtnSaving_(btn, lama); handleAuthError(err); })
+    .simpanAgenda(STATE.token, n, n ? agCari_(n).Tanggal : '', data);
+}
+
+function agHapus(n) {
+  var r = agCari_(n);
+  showConfirm('Pertemuan ini akan dihapus dari agenda.', function () {
+    showLoading('Menghapus...');
+    google.script.run.withSuccessHandler(function () { hideLoading(); agSegarkan_(); })
+      .withFailureHandler(function (err) { hideLoading(); handleAuthError(err); })
+      .hapusAgenda(STATE.token, n, r.Mapel, r.Tanggal);
+  }, { title: 'Hapus agenda?' });
+}
+
+function exportAgenda() {
+  var btn = document.getElementById('btnPdfAg');
+  if (btn.dataset.pdfUrl) { bukaTabPdf_(btn.dataset.pdfUrl); return; }
+  var lama = beginBtnSaving_(btn, 'Membuat PDF...');
+  google.script.run.withSuccessHandler(function (res) { bukaPdfHasil(btn, res.downloadUrl, res.filename); })
+    .withFailureHandler(function (err) { endBtnSaving_(btn, lama); alert('Gagal export PDF: ' + err.message); })
+    .exportAgendaPdf(STATE.token, AG.mapel, AG.label, AG.sem);
 }
 
 // ---------- DASHBOARD ----------
