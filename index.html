@@ -6217,6 +6217,7 @@ function renderDaftarNilaiMapel(mapelKey, mapelLabel, rows) {
   html += '<span class="cp-active-label">' + mapelLabel + '</span>';
   html += '</div>';
   html += '<div class="toolbar action-toolbar">';
+  html += '<button class="btn edit-only" onclick="openNilaiSemuaForm(\'' + mapelKey + '\')">📝 Nilai Semua Siswa</button>';
   html += '<button class="btn edit-only" onclick="openNilaiForm(\'' + mapelKey + '\')">+ Tambah Data</button>';
   html += '<button class="btn secondary edit-only" onclick="openNilaiImportForm(\'' + mapelKey + '\')">📥 Import Massal (Excel/CSV)</button>';
   html += '<button class="btn secondary" onclick="showRekapNilaiTP(\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')">📊 Rekap per TP</button>';
@@ -6645,6 +6646,121 @@ function hapusTerpilihNilai(mapelKey, mapelLabel) {
       showDaftarNilaiMapel(mapelKey, mapelLabel);
     }).withFailureHandler(function (err) { hideLoading(); handleAuthError(err); }).deleteRows(STATE.token, 'nilai', idx);
   });
+}
+
+// ---------- NILAI SEMUA SISWA SEKALIGUS (PER TP) ----------
+var NS = { mapel: '', rows: [], lama: {} };
+
+function openNilaiSemuaForm(mapelKey) {
+  openModal('<div class="card"><div class="loading">Memuat data siswa...</div></div>');
+  google.script.run.withSuccessHandler(function (tpList) {
+    google.script.run.withSuccessHandler(function (rows) {
+      NS = { mapel: mapelKey, rows: (rows || []).filter(function (r) { return r.Mapel === mapelKey; }), lama: {} };
+      renderNilaiSemuaForm_(tpList);
+    }).withFailureHandler(handleAuthError).getModuleData(STATE.token, 'nilai');
+  }).withFailureHandler(handleAuthError).getTujuanPembelajaranList(STATE.token, mapelKey);
+}
+
+function renderNilaiSemuaForm_(tpList) {
+  var n = new Date();
+  var today = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  var saring = STATE.nilaiTP && STATE.nilaiTP.mapel === NS.mapel ? STATE.nilaiTP.tp : '';
+  var tpAwal = (tpList || []).filter(function (t) { return saring && tpCocok_(t, saring); })[0] || '';
+  var html = '<div class="card"><h3 class="modal-title">📝 Nilai Semua Siswa</h3><div class="form-grid">' +
+    '<div style="grid-column:1/-1"><label>Tujuan Pembelajaran</label><select id="ns_TP" onchange="isiNilaiSemua_()">' + tujuanPembelajaranOptionsHtml(tpList, tpAwal) + '</select></div>' +
+    '<div><label>Tanggal</label><input id="ns_Tanggal" type="date" value="' + today + '"></div>' +
+    '<div><label>Jenis Nilai</label><select id="ns_JN" onchange="isiNilaiSemua_()">' + selectOptionsHtml(['Nilai Harian', 'Nilai Ulangan', 'Nilai PTS', 'Nilai PAS'], 'Nilai Harian') + '</select></div>' +
+    '<div><label>Jenis Penilaian</label><select id="ns_JP" onchange="isiNilaiSemua_()">' + selectOptionsHtml(['Tertulis', 'Lisan', 'Praktek', 'Proyek', 'Portofolio'], 'Tertulis') + '</select></div>' +
+    '</div><div id="ns_Area"></div></div>';
+  setModalContent(html);
+  isiNilaiSemua_();
+}
+
+// Daftar siswa; nilai yang sudah pernah disimpan untuk TP + jenis yang sama ikut dimuat.
+function isiNilaiSemua_() {
+  var tp = document.getElementById('ns_TP').value;
+  var jn = document.getElementById('ns_JN').value;
+  var jp = document.getElementById('ns_JP').value;
+  var area = document.getElementById('ns_Area');
+  var siswa = STATE.siswaList || [];
+  if (!tp || !jn || !jp) { area.innerHTML = '<p style="color:var(--muted)">Pilih Tujuan Pembelajaran, Jenis Nilai, dan Jenis Penilaian dulu.</p>'; return; }
+  if (!siswa.length) { area.innerHTML = '<p style="color:var(--muted)">Belum ada Data Siswa.</p>'; return; }
+  NS.lama = {};
+  NS.rows.forEach(function (r) {
+    if (r.Jenis_Nilai !== jn || r.Jenis_Penilaian !== jp || !tpCocok_(r.Tujuan_Pembelajaran, tp)) return;
+    var k = String(r.NISN);
+    if (!NS.lama[k] || String(r.Tanggal) >= String(NS.lama[k].Tanggal)) NS.lama[k] = r;
+  });
+  var html = '<div class="toolbar"><input id="ns_Semua" type="number" min="0" max="100" placeholder="Nilai" style="width:90px">' +
+    '<button class="btn small secondary" onclick="nilaiSemuaIsiKosong_()">Isikan ke yang kosong</button></div>' +
+    '<div style="max-height:45vh;overflow:auto"><table><thead><tr><th>No</th><th>Nama Siswa</th><th>Nilai</th><th>Tindak Lanjut</th></tr></thead><tbody>';
+  siswa.forEach(function (s, i) {
+    var r = NS.lama[String(s.NISN)];
+    html += '<tr><td>' + (i + 1) + '</td><td>' + amEsc_(s.Nama) + '</td>' +
+      '<td><input class="ns-nilai" type="number" min="0" max="100" style="width:80px" value="' + amEsc_(r ? r.Nilai : '') + '" onkeydown="nilaiSemuaEnter_(event,this)"></td>' +
+      '<td><input class="ns-tl" type="text" value="' + amEsc_(r ? r.Tindak_Lanjut : '') + '"></td></tr>';
+  });
+  html += '</tbody></table></div><p style="font-size:12px;color:var(--muted)">Siswa yang nilainya dikosongkan tidak disimpan/diubah.</p>' +
+    '<button class="btn" onclick="submitNilaiSemua(this)">Simpan Semua</button> <button class="btn secondary" onclick="closeModal()">Batal</button>';
+  area.innerHTML = html;
+}
+
+function nilaiSemuaIsiKosong_() {
+  var v = document.getElementById('ns_Semua').value;
+  document.querySelectorAll('.ns-nilai').forEach(function (el) { if (el.value === '') el.value = v; });
+}
+
+// Tekan Enter = lompat ke nilai siswa berikutnya.
+function nilaiSemuaEnter_(e, el) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  var all = Array.prototype.slice.call(document.querySelectorAll('.ns-nilai'));
+  var next = all[all.indexOf(el) + 1];
+  if (next) { next.focus(); next.select(); }
+}
+
+function submitNilaiSemua(btn) {
+  var tp = document.getElementById('ns_TP').value;
+  var jn = document.getElementById('ns_JN').value;
+  var jp = document.getElementById('ns_JP').value;
+  var tgl = document.getElementById('ns_Tanggal').value;
+  if (!tgl) { alert('Isi tanggal dulu.'); return; }
+  var inputs = document.querySelectorAll('.ns-nilai');
+  var tls = document.querySelectorAll('.ns-tl');
+  var baru = [], ubah = [], salah = '';
+  (STATE.siswaList || []).forEach(function (s, i) {
+    var v = inputs[i].value, tl = tls[i].value;
+    if (inputs[i].validity.badInput || (v !== '' && (Number(v) < 0 || Number(v) > 100))) salah = s.Nama;
+    if (v === '') return;
+    var r = NS.lama[String(s.NISN)];
+    if (!r) baru.push([String(s.NISN), s.Nama, tgl, tp, jn, jp, v, tl]);
+    else if (String(r.Nilai) !== v || String(r.Tindak_Lanjut || '') !== tl) {
+      ubah.push({ row: r._row, data: { Mapel: NS.mapel, Tanggal: r.Tanggal, NISN: s.NISN, Nama: s.Nama,
+        Tujuan_Pembelajaran: r.Tujuan_Pembelajaran, Jenis_Nilai: jn, Jenis_Penilaian: jp, Nilai: v, Tindak_Lanjut: tl } });
+    }
+  });
+  if (salah) { alert('Nilai ' + salah + ' harus angka 0–100.'); return; }
+  if (!baru.length && !ubah.length) { alert('Belum ada nilai baru atau perubahan.'); return; }
+  beginBtnSaving_(btn);
+  var mapel = NS.mapel;
+  function selesai(pesan) {
+    closeModal();
+    showDaftarNilaiMapel(mapel, STATE.nilaiActive.label);
+    alert(pesan);
+  }
+  function gagal(err) {
+    selesai('Penyimpanan terhenti: ' + err.message + '\nBuka lagi "Nilai Semua Siswa" untuk mengecek nilai yang belum masuk.');
+  }
+  // Nilai lama diperbarui satu per satu, lalu nilai baru ditambahkan sekaligus.
+  (function lanjut(i) {
+    if (i < ubah.length) {
+      google.script.run.withSuccessHandler(function () { lanjut(i + 1); }).withFailureHandler(gagal)
+        .saveRow(STATE.token, 'nilai', ubah[i].data, ubah[i].row);
+    } else if (baru.length) {
+      google.script.run.withSuccessHandler(function () { selesai((baru.length + ubah.length) + ' nilai tersimpan.'); })
+        .withFailureHandler(gagal).bulkImportDaftarNilai(STATE.token, mapel, baru);
+    } else selesai(ubah.length + ' nilai diperbarui.');
+  })(0);
 }
 
 // ---------- IMPORT MASSAL Daftar Nilai (per mapel) ----------
