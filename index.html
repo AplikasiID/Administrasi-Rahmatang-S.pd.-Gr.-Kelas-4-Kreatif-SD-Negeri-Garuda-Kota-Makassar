@@ -3291,6 +3291,36 @@ function agMapel_() {
     agTabel_(tampil, false) + '</div>';
 }
 
+// Cocok bila teks TP sama, atau kode TP (TP.01, dst.) ada di TP agenda.
+function tpCocok_(tpNilai, tpAgenda) {
+  var rapi = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+  var kode = function (t) { return (rapi(t).match(/\btp\.?\s*\d+[a-z]?/g) || []).map(function (k) { return k.replace(/^tp\.?\s*0*/, ''); }); };
+  if (!rapi(tpNilai)) return false;
+  if (rapi(tpNilai) === rapi(tpAgenda)) return true;
+  var k = kode(tpNilai)[0];
+  return !!k && kode(tpAgenda).indexOf(k) !== -1;
+}
+
+function nilaiSemuaTP() {
+  STATE.nilaiTP = null;
+  showDaftarNilaiMapel(STATE.nilaiActive.key, STATE.nilaiActive.label);
+}
+
+// Pindah ke Daftar Nilai untuk mapel yang sedang dibuka di Agenda Mengajar.
+function bukaNilaiDariAgenda(n) {
+  var baris = n ? agCari_(n) : null;
+  STATE.nilaiTP = baris && baris.Tujuan_Pembelajaran ? { mapel: AG.mapel, tp: String(baris.Tujuan_Pembelajaran) } : null;
+  STATE.active = 'nilai';
+  STATE.navToken++;
+  var judul = 'Daftar Nilai';
+  document.querySelectorAll('.menu-item').forEach(function (el) {
+    el.classList.toggle('active', el.dataset.key === 'nilai');
+    if (el.dataset.key === 'nilai') judul = el.textContent;
+  });
+  document.getElementById('pageTitle').textContent = judul;
+  showDaftarNilaiMapel(AG.mapel, AG.label);
+}
+
 function agTabel_(rows, depan) {
   if (!rows.length) return '<p style="color:var(--muted)">Belum ada jadwal.</p>';
   var teks = function (v) { return spEsc_(v).replace(/\n/g, '<br>'); };
@@ -3304,7 +3334,8 @@ function agTabel_(rows, depan) {
         '<td>' + spEsc_(spTanggal_(r.Tanggal)) + '<br><small>' + spEsc_(r.Waktu) + (agTelat_(r) ? '<br>⚠️ Tertunda' : '') + '</small></td>' +
         '<td><b>' + teks(r.Bab_Materi) + '</b><br>' + teks(r.Tujuan_Pembelajaran) + '</td>' +
         (depan ? '' : '<td>' + teks(r.Rencana_Kegiatan) + '<br><small>' + teks(r.Keterangan) + '</small></td>' +
-          '<td class="row-actions edit-only"><button class="btn small secondary" onclick="openAgendaForm(' + n + ')">Edit</button>' +
+          '<td class="row-actions edit-only"><button class="btn small" onclick="bukaNilaiDariAgenda(' + n + ')">Nilai</button>' +
+          '<button class="btn small secondary" onclick="openAgendaForm(' + n + ')">Edit</button>' +
           '<button class="btn small danger" onclick="agHapus(' + n + ')">Hapus</button></td>') + '</tr>';
     }).join('') + '</tbody></table></div>';
 }
@@ -6145,6 +6176,7 @@ function printRekapAbsenSemester() {
 // ---------- DAFTAR NILAI (tombol per-mapel) ----------
 // Halaman depan modul: tombol tiap mapel, urut sesuai MAPEL_TOMBOL.
 function showDaftarNilai() {
+  STATE.nilaiTP = null;
   var content = document.getElementById('content');
   content.innerHTML = '<div class="card"><div class="loading">Memuat data...</div></div>';
   google.script.run.withSuccessHandler(function (rows) {
@@ -6191,11 +6223,17 @@ function renderDaftarNilaiMapel(mapelKey, mapelLabel, rows) {
   html += '<button class="btn secondary" onclick="exportNilaiPdf(\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')" id="btnExportNilaiPdf">🖨️ Export PDF</button>';
   html += '<button class="btn danger edit-only" onclick="hapusTerpilihNilai(\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')">🗑️ Hapus Terpilih</button>';
   html += '</div>';
+  var saring = STATE.nilaiTP && STATE.nilaiTP.mapel === mapelKey ? STATE.nilaiTP.tp : '';
+  if (saring) {
+    rows = rows.filter(function (r) { return tpCocok_(r.Tujuan_Pembelajaran, saring); });
+    html += '<div class="toolbar"><span>Menampilkan nilai untuk: <b>' + spEsc_(saring) + '</b></span>' +
+      '<button class="btn small secondary" onclick="nilaiSemuaTP()">Tampilkan semua TP</button></div>';
+  }
   html += '<div id="nilaiFormArea"></div>';
   html += '<div id="nilaiImportArea"></div>';
   html += '<div style="overflow-x:auto"><table><thead><tr><th class="edit-only" style="width:32px"><input type="checkbox" onchange="toggleAllCheckboxes(this,\'nilaiRowCheck\')"></th><th>Tanggal</th><th>Nama Siswa</th><th>Tujuan Pembelajaran</th><th>Jenis Nilai</th><th>Jenis Penilaian</th><th>Nilai</th><th>Tindak Lanjut</th><th class="edit-only">Aksi</th></tr></thead><tbody>';
   if (rows.length === 0) {
-    html += '<tr><td colspan="9" style="color:var(--muted)">Belum ada data untuk mapel ini.</td></tr>';
+    html += '<tr><td colspan="9" style="color:var(--muted)">Belum ada data untuk ' + (saring ? 'TP' : 'mapel') + ' ini.</td></tr>';
   }
   rows.forEach(function (row) {
     html += '<tr><td class="edit-only"><input type="checkbox" class="nilaiRowCheck" value="' + row._row + '"></td><td>' + (row.Tanggal != null ? row.Tanggal : '') + '</td>' +
@@ -6532,6 +6570,13 @@ function renderNilaiForm(mapelKey, existing, tujuanList) {
   html += '</div><button class="btn" onclick="submitNilaiForm(\'' + mapelKey + '\',' + (existing ? existing._row : 'null') + ', this)">Simpan</button> ' +
     '<button class="btn secondary" onclick="closeModal()">Batal</button></div>';
   setModalContent(html);
+  // Data baru: TP langsung terpilih sesuai baris agenda.
+  if (!existing && STATE.nilaiTP && STATE.nilaiTP.mapel === mapelKey) {
+    var pilih = document.getElementById('nilai_Tujuan_Pembelajaran');
+    for (var i = 0; i < pilih.options.length; i++) {
+      if (tpCocok_(pilih.options[i].value, STATE.nilaiTP.tp)) { pilih.selectedIndex = i; break; }
+    }
+  }
 }
 
 function selectOptionsHtml(options, selectedVal) {
