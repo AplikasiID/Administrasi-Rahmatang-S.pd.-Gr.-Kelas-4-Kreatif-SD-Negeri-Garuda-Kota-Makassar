@@ -2942,7 +2942,7 @@ function filterSertifikatPelatihan(q) {
 function lihatSertifikatPelatihan(rowNum) {
   var r = spFind_(rowNum);
   if (!r || !r.embedUrl) return;
-  var html = '<div style="min-width:min(82vw,860px)">' +
+  var html = '<div class="card" style="background:#fff;padding:22px">' +
     '<h3 class="modal-title">' + spEsc_(r.Nama_Pelatihan) + '</h3>' +
     '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">' + spEsc_(r.Penyelenggara || '') + (r.Penyelenggara ? ' • ' : '') + spEsc_(spTanggal_(r.Tanggal)) +
     ' • <a href="' + spEsc_(r.downloadUrl) + '" target="_blank" rel="noopener">⬇️ Download ' + spEsc_(r.File_Nama || 'file') + '</a>' +
@@ -2954,7 +2954,7 @@ function lihatSertifikatPelatihan(rowNum) {
 // ---------- Form tambah / edit ----------
 function openSertifikatPelatihanForm(rowNum) {
   var r = rowNum ? spFind_(rowNum) : null;
-  var html = '<div style="min-width:min(82vw,520px)"><h3 class="modal-title">' + (r ? '✏️ Edit' : '+ Upload') + ' Sertifikat Pelatihan</h3>';
+  var html = '<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">' + (r ? '✏️ Edit' : '+ Upload') + ' Sertifikat Pelatihan</h3>';
   html += '<div class="form-grid">';
   html += '<div><label>Tanggal *</label><input type="date" id="sp_Tanggal" value="' + spEsc_(r ? String(r.Tanggal || '').substring(0, 10) : todayDateStr_()) + '"></div>';
   html += '<div><label>Jumlah JP</label><input type="text" id="sp_Jumlah_JP" placeholder="mis. 32" value="' + spEsc_(r ? r.Jumlah_JP : '') + '"></div>';
@@ -3019,7 +3019,7 @@ function hapusSertifikatPelatihanRow(rowNum) {
 
 // ================== CATATAN KEGIATAN (DENGAN FOTO) ==================
 var CK_FIELDS_ = [
-  ['Tanggal', 'Tanggal *', 'date'], ['Nama_Kegiatan', 'Nama Kegiatan *', 'text'], ['Tempat', 'Tempat', 'text'],
+  ['Tanggal', 'Tanggal *', 'date'], ['Tempat', 'Tempat', 'text'], ['Nama_Kegiatan', 'Nama Kegiatan *', 'text'],
   ['Peserta', 'Peserta', 'area'], ['Uraian', 'Uraian Kegiatan', 'area'],
   ['Hasil_Tindak_Lanjut', 'Hasil & Tindak Lanjut', 'area'], ['Keterangan', 'Keterangan', 'area']
 ];
@@ -3065,14 +3065,16 @@ function filterCatatanKegiatan(q) { document.getElementById('ckBody').innerHTML 
 
 function openCatatanKegiatanForm(rowNum) {
   var r = (STATE.ckRows || []).filter(function (x) { return Number(x._row) === Number(rowNum); })[0];
-  var html = '<div style="min-width:min(82vw,520px)"><h3 class="modal-title">' + (r ? '✏️ Edit' : '+ Tambah') + ' Catatan Kegiatan</h3>';
+  var html = '<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">' + (r ? '✏️ Edit' : '+ Tambah') + ' Catatan Kegiatan</h3>';
+  html += '<div class="form-grid">';
   CK_FIELDS_.forEach(function (f) {
     var v = spEsc_(r ? r[f[0]] : (f[2] === 'date' ? todayDateStr_() : ''));
-    html += '<div style="margin-bottom:10px"><label>' + spEsc_(f[1]) + '</label>' + (f[2] === 'area'
+    var lebar = f[0] === 'Tanggal' || f[0] === 'Tempat' ? '' : 'grid-column:1/-1';
+    html += '<div style="' + lebar + '"><label>' + spEsc_(f[1]) + '</label>' + (f[2] === 'area'
       ? '<textarea id="ck_' + f[0] + '" rows="2">' + v + '</textarea>'
       : '<input type="' + f[2] + '" id="ck_' + f[0] + '" value="' + v + '">') + '</div>';
   });
-  html += '<div style="margin-bottom:12px"><label>Foto Dokumentasi' + (r && r.Foto_Id ? ' (kosongkan jika tidak diganti)' : '') +
+  html += '</div><div style="margin-bottom:14px"><label>Foto Dokumentasi' + (r && r.Foto_Id ? ' (kosongkan jika tidak diganti)' : '') +
     '</label><input type="file" id="ck_Foto" accept="image/*"></div>' +
     '<div class="toolbar"><button class="btn" onclick="submitCatatanKegiatan(' + (r ? Number(r._row) : 'null') + ', this)">Simpan</button>' +
     '<button class="btn secondary" onclick="closeModal()">Batal</button></div></div>';
@@ -3231,7 +3233,7 @@ function agCeklis(n, box) {
 }
 
 function openAgendaOtomatis() {
-  openModal('<div style="min-width:min(82vw,480px)"><h3 class="modal-title">Buat Jadwal Otomatis</h3>' +
+  openModal('<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">Buat Jadwal Otomatis</h3>' +
     '<p style="font-size:13px">' + spEsc_(AG.label) + ', Semester ' + AG.sem + '. Jadwal yang sudah diceklis atau sudah diberi catatan tidak diubah.</p>' +
     '<label>Tanggal libur (satu per baris)</label><textarea id="ag_libur" rows="5" placeholder="17/08/2026&#10;21/12/2026 - 02/01/2027"></textarea>' +
     '<div class="toolbar" style="margin-top:12px"><button class="btn" onclick="agBuat(this)">Buat Jadwal</button><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
@@ -3254,7 +3256,7 @@ var AG_FIELDS_ = [['Tanggal', 'Tanggal', 'date'], ['Pertemuan', 'Pertemuan ke-',
 
 function openAgendaForm(n) {
   var r = n ? agCari_(n) : null;
-  var html = '<div style="min-width:min(82vw,520px)"><h3 class="modal-title">' + (r ? 'Edit' : 'Tambah') + ' Agenda</h3>';
+  var html = '<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">' + (r ? 'Edit' : 'Tambah') + ' Agenda</h3>';
   AG_FIELDS_.forEach(function (f) {
     var v = spEsc_(r ? r[f[0]] : (f[2] === 'date' ? todayDateStr_() : ''));
     html += '<div style="margin-bottom:8px"><label>' + f[1] + '</label>' + (f[2] === 'area'
@@ -3309,7 +3311,7 @@ function unduhTemplatProsem() {
 }
 
 function openProsemExcel(mapelKey) {
-  openModal('<div style="min-width:min(82vw,640px)"><h3 class="modal-title">Import Excel Program Semester</h3>' +
+  openModal('<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">Import Excel Program Semester</h3>' +
     '<p style="font-size:13px">Mapel: <b>' + spEsc_(STATE.promesActive.label) + '</b></p>' +
     '<input type="file" accept=".xlsx,.xls,.csv" onchange="bacaProsemExcel(this, \'' + mapelKey + '\')">' +
     '<div id="prosemExcelHasil"></div><div class="toolbar" style="margin-top:12px"><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
@@ -3376,6 +3378,85 @@ function kirimProsemExcel(mapelKey, btn) {
     showProgramSemesterMapel(mapelKey, STATE.promesActive.label);
   }).withFailureHandler(function (err) { endBtnSaving_(btn, lama); handleAuthError(err); })
     .bulkImportProgramSemester(STATE.token, mapelKey, window._pendingProsemImportRows);
+}
+
+// ---------- Templat & Import Excel Program Tahunan ----------
+var TEMPLAT_PROTA_B64_ = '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';
+
+function unduhTemplatProta() {
+  var bin = atob(TEMPLAT_PROTA_B64_);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'Templat_Program_Tahunan.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function openProtaExcel(mapelKey) {
+  openModal('<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">Import Excel Program Tahunan</h3>' +
+    '<p style="font-size:13px">Mapel: <b>' + spEsc_(STATE.protaActive.label) + '</b></p>' +
+    '<input type="file" accept=".xlsx,.xls,.csv" onchange="bacaProtaExcel(this, \'' + mapelKey + '\')">' +
+    '<div id="protaExcelHasil"></div><div class="toolbar" style="margin-top:12px"><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
+}
+
+function protaDariExcel_(tabel) {
+  var rows = [], galat = [];
+  tabel.forEach(function (r, i) {
+    var v = [0, 1, 2, 3].map(function (k) { return String(r[k] == null ? '' : r[k]).trim(); });
+    if (i === 0 && v[0].toLowerCase().indexOf('bab') === 0) return;
+    if (!v.join('')) return;
+    var salah = !v[0] ? 'Bab kosong' : !v[1] ? 'Tujuan Pembelajaran kosong' : (v[3] !== '1' && v[3] !== '2') ? 'Semester harus 1 atau 2' : '';
+    if (salah) { galat.push('Baris ' + (i + 1) + ': ' + salah); return; }
+    rows.push([v[0], v[1], /^\d+$/.test(v[2]) ? v[2] + ' JP' : v[2], v[3]]);
+  });
+  return { rows: rows, galat: galat };
+}
+
+function bacaProtaExcel(input, mapelKey) {
+  var file = input.files[0];
+  if (!file) return;
+  var hasil = document.getElementById('protaExcelHasil');
+  hasil.innerHTML = '<div class="loading">Membaca file...</div>';
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    var d;
+    try {
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      d = protaDariExcel_(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }));
+    } catch (err) { hasil.innerHTML = '<p style="color:var(--danger)">File tidak bisa dibaca.</p>'; return; }
+    // Lewati TP yang sudah ada supaya tidak dobel.
+    google.script.run.withSuccessHandler(function (lama) {
+      var kunci = function (bab, tp, sem) { return [bab, tp, sem].join('|').toLowerCase(); };
+      var sudah = {};
+      lama.forEach(function (r) { if (r.Mapel === mapelKey) sudah[kunci(String(r.Bab_Materi).trim(), String(r.Tujuan_Pembelajaran).trim(), r.Semester)] = true; });
+      var baru = d.rows.filter(function (r) {
+        var k = kunci(r[0], r[1], r[3]);
+        if (sudah[k]) return false;
+        sudah[k] = true;
+        return true;
+      });
+      window._pendingProtaImportRows = baru;
+      hasil.innerHTML = '<p><b>' + baru.length + '</b> baris siap diimpor. Dilewati karena sudah ada: ' + (d.rows.length - baru.length) + '.</p>' +
+        (d.galat.length ? '<p style="color:var(--danger);font-size:13px">' + d.galat.map(spEsc_).join('<br>') + '</p>' : '') +
+        (baru.length ? '<div style="max-height:240px;overflow:auto"><table><thead><tr><th>Bab</th><th>Tujuan Pembelajaran</th><th>JP</th><th>Semester</th></tr></thead><tbody>' +
+          baru.map(function (r) { return '<tr><td>' + r.map(spEsc_).join('</td><td>') + '</td></tr>'; }).join('') +
+          '</tbody></table></div><button class="btn" onclick="kirimProtaExcel(\'' + mapelKey + '\', this)">Import ' + baru.length + ' Baris</button>' : '');
+    }).withFailureHandler(handleAuthError).getModuleData(STATE.token, 'prota');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function kirimProtaExcel(mapelKey, btn) {
+  var lama = beginBtnSaving_(btn, 'Mengimpor...');
+  google.script.run.withSuccessHandler(function (res) {
+    closeModal();
+    showAlert('Berhasil mengimpor ' + res.count + ' baris data.');
+    showProgramTahunanMapel(mapelKey, STATE.protaActive.label);
+  }).withFailureHandler(function (err) { endBtnSaving_(btn, lama); handleAuthError(err); })
+    .bulkImportProgramTahunan(STATE.token, mapelKey, window._pendingProtaImportRows);
 }
 
 // ---------- DASHBOARD ----------
@@ -4063,7 +4144,8 @@ function renderProgramTahunanMapel(mapelKey, mapelLabel, rows) {
   html += '</div>';
   html += '<div class="toolbar action-toolbar">';
   html += '<button class="btn edit-only" onclick="openProtaForm(\'' + mapelKey + '\')">+ Tambah Data</button>';
-  html += '<div id="protaImportArea"></div>';
+  html += '<button class="btn secondary edit-only" onclick="unduhTemplatProta()">⬇️ Unduh Templat Excel</button>';
+  html += '<button class="btn secondary edit-only" onclick="openProtaExcel(\'' + mapelKey + '\')">📥 Import Excel</button>';
   html += '<button class="btn secondary" onclick="exportProtaPdf(\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')" id="btnExportProtaPdf">🖨️ Export PDF</button>';
   html += '<button class="btn danger edit-only" onclick="hapusTerpilihProta(\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')">🗑️ Hapus Terpilih</button>';
   html += '</div>';
