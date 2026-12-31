@@ -3570,12 +3570,100 @@ function kirimProtaExcel(mapelKey, btn) {
     .bulkImportProgramTahunan(STATE.token, mapelKey, window._pendingProtaImportRows);
 }
 
+// ---------- Agenda & perhatian di Dashboard ----------
+function dashMapel_(key) {
+  var m = MAPEL_TOMBOL.filter(function (x) { return x.key === key; })[0];
+  return m ? m.label : key;
+}
+
+function dashTeks_(t) { return prosemEsc_(t).replace(/\n/g, '<br>'); }
+
+function dashAgendaHtml_(rows) {
+  var hari = todayDateStr_();
+  var urut = (rows || []).filter(function (a) { return a.Tanggal; }).sort(function (a, b) {
+    return String(a.Tanggal).localeCompare(String(b.Tanggal)) || String(a.Waktu || '').localeCompare(String(b.Waktu || ''));
+  });
+  var daftar = urut.filter(function (a) { return a.Tanggal === hari; });
+  var judul = '🗒️ Agenda Hari Ini', catatan = '';
+  if (!daftar.length) {
+    var nanti = urut.filter(function (a) { return a.Tanggal > hari; })[0];
+    catatan = '<p style="margin:0 0 10px;color:var(--muted)">Tidak ada agenda hari ini.' +
+      (nanti ? ' Agenda berikutnya: <b>' + nanti.Tanggal.split('-').reverse().join('/') + '</b>' : '') + '</p>';
+    daftar = nanti ? urut.filter(function (a) { return a.Tanggal === nanti.Tanggal; }) : [];
+  }
+  window._dashAgenda = daftar;
+  return '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">' + judul + '</h3>' + catatan +
+    daftar.map(function (a, i) {
+      var sudah = a.Status_Ajar === 'Terlaksana';
+      var status = isViewOnly() || a.Tanggal > hari ?
+        '<b style="color:' + (sudah ? '#1e8449' : 'var(--muted)') + '">' + (sudah ? '✓ Terlaksana' : 'Belum terlaksana') + '</b>' :
+        '<label style="cursor:pointer"><input type="checkbox"' + (sudah ? ' checked' : '') + ' onchange="dashTandai_(this,' + i + ')"> Terlaksana</label>';
+      return '<div style="border-left:4px solid var(--ungu-dark);padding:6px 0 6px 12px;margin-bottom:12px">' +
+        '<b>' + prosemEsc_(dashMapel_(a.Mapel)) + '</b>' + (a.Waktu ? ' • ' + prosemEsc_(a.Waktu) : '') +
+        (a.Bab_Materi ? '<div style="font-size:13px;color:var(--muted)">' + dashTeks_(a.Bab_Materi) + '</div>' : '') +
+        '<div style="margin:4px 0">' + dashTeks_(a.Tujuan_Pembelajaran || '-') + '</div>' +
+        (a.Rencana_Kegiatan ? '<div style="font-size:13px">Rencana: ' + dashTeks_(a.Rencana_Kegiatan) + '</div>' : '') +
+        '<div style="font-size:13px;margin-top:4px">' + status + '</div></div>';
+    }).join('') + '</div>';
+}
+
+function dashTandai_(el, i) {
+  var a = window._dashAgenda[i], sudah = el.checked;
+  el.disabled = true;
+  google.script.run.withSuccessHandler(function () { a.Status_Ajar = sudah ? 'Terlaksana' : ''; el.disabled = false; })
+    .withFailureHandler(function (err) { el.disabled = false; el.checked = !sudah; handleAuthError(err); })
+    .setStatusAgenda(STATE.token, a._row, a.Mapel, a.Tanggal, sudah, todayDateStr_());
+}
+
+function dashPerhatian_(r) {
+  var item = function (warna, isi) { return '<div class="perhatian-item"><span class="dot ' + warna + '"></span><span>' + isi + '</span></div>'; };
+  return computeAlpaBerturut(r.absen).map(function (a) {
+    return item('dot-danger', '<b>' + prosemEsc_(a.nama || '-') + '</b> — Alpa 3x berturut-turut');
+  }).concat((r.pelanggaran || []).filter(function (p) { return !String(p.Tindakan || '').trim(); }).slice(-5).reverse().map(function (p) {
+    return item('dot-warn', '<b>' + prosemEsc_(p.Nama || '-') + '</b> — pelanggaran belum ada tindak lanjut (' + prosemEsc_(p.Tanggal || '-') + ')');
+  }));
+}
+
+function renderDashboardGuru_(r) {
+  var perhatian = dashPerhatian_(r);
+  var tgl = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  var c = STATE.config || {};
+  document.getElementById('content').innerHTML =
+    '<div class="dash-hero"><div><div class="dash-hero-greet">Halo, ' + prosemEsc_(STATE.username || '') + ' 👋</div>' +
+    '<div class="dash-hero-date">' + tgl + '</div></div><div class="dash-hero-badge">' + prosemEsc_((c.Kelas || '-') + ' • ' + (c.Tahun_Ajaran || '-')) + '</div></div>' +
+    dashAgendaHtml_(r.agenda_mengajar) +
+    (perhatian.length ? '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">🔎 Perlu Perhatian</h3>' + perhatian.join('') + '</div>' : '') +
+    '<div class="card"><div class="dash-shortcut-grid">' +
+    dashShortcut('✅', 'Absen', 'absen') + dashShortcut('📔', 'Jurnal Harian', 'jurnal') +
+    dashShortcut('📊', 'Daftar Nilai', 'nilai') + dashShortcut('🗒️', 'Agenda Mengajar', 'agenda_mengajar') +
+    '</div></div>';
+}
+
+// Keterlaksanaan agenda sampai hari ini, per mapel (untuk Kepala Sekolah).
+function dashKeterlaksanaan_(rows) {
+  var hari = todayDateStr_(), per = {}, total = 0, jalan = 0;
+  (rows || []).forEach(function (a) {
+    if (!a.Tanggal || a.Tanggal > hari) return;
+    var p = per[a.Mapel] || (per[a.Mapel] = { n: 0, ok: 0 });
+    p.n++; total++;
+    if (a.Status_Ajar === 'Terlaksana') { p.ok++; jalan++; }
+  });
+  var html = Object.keys(per).map(function (k) {
+    var p = per[k];
+    return '<div class="kur-row"><div class="kur-row-top"><span>' + prosemEsc_(dashMapel_(k)) + '</span><b style="color:var(--ungu-dark)">' + p.ok + '/' + p.n + ' pertemuan</b></div>' +
+      '<div class="progress-bar"><div class="fill" style="width:' + Math.round(p.ok / p.n * 100) + '%"></div></div></div>';
+  }).join('');
+  return { teks: jalan + '/' + total, html: html || '<p style="color:var(--muted);margin:0">Belum ada agenda.</p>' };
+}
+
 // ---------- DASHBOARD ----------
 function showDashboard() {
   var myToken = STATE.navToken; // tandai "generasi" navigasi saat ini
   var content = document.getElementById('content');
   content.innerHTML = '<div class="loading">Memuat dashboard...</div>';
-  var wanted = ['siswa', 'absen', 'jurnal', 'nilai', 'pelanggaran', 'prestasi', 'cp', 'prota', 'promes'];
+  var wanted = isViewOnly() ?
+    ['siswa', 'absen', 'pelanggaran', 'cp', 'prota', 'promes', 'agenda_mengajar'] :
+    ['absen', 'pelanggaran', 'agenda_mengajar'];
   var results = {};
   var pending = wanted.length;
   wanted.forEach(function (k) {
@@ -3586,7 +3674,7 @@ function showDashboard() {
       if (myToken !== STATE.navToken) return;
       results[k] = rows;
       pending--;
-      if (pending === 0) loadTrendKehadiran(results, myToken);
+      if (pending === 0) (isViewOnly() ? loadTrendKehadiran(results, myToken) : renderDashboardGuru_(results));
     }).withFailureHandler(handleAuthError).getModuleData(STATE.token, k);
   });
 }
@@ -3712,77 +3800,25 @@ function renderDashboard(r, trend) {
     kurRow('📆', 'Program Tahunan', mapelCount(r.prota)) +
     kurRow('🗓️', 'Program Semester', mapelCount(r.promes));
 
-  // --- Perlu perhatian: Alpa 3x berturut-turut + Pelanggaran belum tindak lanjut ---
-  var alpaList = computeAlpaBerturut(r.absen);
-  var pelanggaranList = (r.pelanggaran || []).filter(function (row) {
-    return !row.Tindakan || String(row.Tindakan).trim() === '';
-  }).slice(-5).reverse();
-  var perhatianItems = [];
-  alpaList.forEach(function (a) {
-    perhatianItems.push('<div class="perhatian-item"><span class="dot dot-danger"></span><span>' +
-      '<b>' + (a.nama || '-') + '</b> — Alpa 3x berturut-turut (terakhir ' + (a.tanggalTerakhir || '-') + ')</span></div>');
-  });
-  pelanggaranList.forEach(function (p) {
-    perhatianItems.push('<div class="perhatian-item"><span class="dot dot-warn"></span><span>' +
-      '<b>' + (p.Nama || '-') + '</b> — pelanggaran belum ada tindak lanjut (' + (p.Tanggal || '-') + ': ' + (p.Pelanggaran || '-') + ')</span></div>');
-  });
-  var perhatianHtml = perhatianItems.length ? perhatianItems.join('') :
-    '<p style="font-size:13px;color:var(--muted);margin:0">Tidak ada yang perlu perhatian khusus saat ini 👍</p>';
-
-  // --- Entri terakhir per modul (baris paling akhir di tiap sheet) ---
-  function lastEntry(rows, icon, fn) {
-    if (!rows || rows.length === 0) return null;
-    return '<div class="perhatian-item"><span>' + icon + '</span><span>' + fn(rows[rows.length - 1]) + '</span></div>';
-  }
-  var entriItems = [
-    lastEntry(r.jurnal, '📔', function (row) { return 'Jurnal Harian — ' + (row.Mapel || '-') + ', ' + (row.Tanggal || '-'); }),
-    lastEntry(r.absen, '✅', function (row) { return 'Absen — ' + (row.Nama || '-') + ' (' + (row.Status || '-') + '), ' + (row.Tanggal || '-'); }),
-    lastEntry(r.nilai, '📊', function (row) { return 'Nilai — ' + (row.Nama || '-') + ' ' + (row.Mapel || '') + ': ' + (row.Nilai != null && row.Nilai !== '' ? row.Nilai : '-'); }),
-    lastEntry(r.pelanggaran, '⚠️', function (row) { return 'Pelanggaran — ' + (row.Nama || '-') + ', ' + (row.Tanggal || '-'); }),
-    lastEntry(r.prestasi, '🏆', function (row) { return 'Prestasi — ' + (row.Nama || '-') + ' (' + (row.Tingkat || '-') + ')'; })
-  ].filter(Boolean);
-  var entriHtml = entriItems.length ? entriItems.join('') :
-    '<p style="font-size:13px;color:var(--muted);margin:0">Belum ada data yang diinput.</p>';
-
+  var perhatian = dashPerhatian_(r);
+  var laksana = dashKeterlaksanaan_(r.agenda_mengajar);
+  var judul = '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">';
   content.innerHTML =
-    '<div class="dash-hero"><div>' +
-    '<div class="dash-hero-greet">Halo, ' + (STATE.username || '') + ' 👋</div>' +
-    '<div class="dash-hero-date">' + tanggalHariIni + '</div>' +
-    '</div><div class="dash-hero-badge">' +
-    (isViewOnly() && c.Wali_Kelas ?
-      '<div class="dash-hero-badge-name">👩‍🏫 ' + c.Wali_Kelas + '</div>' +
-      '<div class="dash-hero-badge-sub">' + (c.Kelas || '-') + ' • ' + (c.Tahun_Ajaran || '-') + '</div>' :
-      (c.Kelas || '-') + ' • ' + (c.Tahun_Ajaran || '-')) + '</div></div>' +
+    '<div class="dash-hero"><div><div class="dash-hero-greet">Halo, ' + prosemEsc_(STATE.username || '') + ' 👋</div>' +
+    '<div class="dash-hero-date">' + tanggalHariIni + '</div></div><div class="dash-hero-badge">' +
+    (c.Wali_Kelas ? '<div class="dash-hero-badge-name">👩‍🏫 ' + prosemEsc_(c.Wali_Kelas) + '</div>' : '') +
+    '<div class="dash-hero-badge-sub">' + prosemEsc_((c.Kelas || '-') + ' • ' + (c.Tahun_Ajaran || '-')) + '</div></div></div>' +
     '<div class="card"><div class="stat-grid">' +
     stat(jumlahSiswa, 'Jumlah Siswa', '👦') +
-    stat(r.absen.length, 'Total Absen (Semua Waktu)', '🗂️') +
-    stat(rekap.total, 'Absen Bulan Ini', '📝') +
-    stat(r.pelanggaran.length, 'Catatan Pelanggaran', '⚠️') +
-    stat(r.prestasi.length, 'Catatan Prestasi', '🏆') +
+    stat(rekap.total ? pctHadir + '%' : '–', 'Kehadiran Bulan Ini', '✅') +
+    stat(laksana.teks, 'Agenda Terlaksana', '🗒️') +
+    stat(perhatian.length, 'Perlu Perhatian', '🔎') +
     '</div></div>' +
-    '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">Rekap Absen Bulan Ini (' + bln + '/' + thn + ')</h3>' +
-    '<div class="stat-grid">' +
-    stat(rekap.jumlah.Hadir, 'Hadir') +
-    stat(rekap.jumlah.Sakit, 'Sakit') +
-    stat(rekap.jumlah.Izin, 'Izin') +
-    stat(rekap.jumlah.Alpa, 'Alpa') +
-    '</div>' +
-    '<div class="progress-bar"><div class="fill" style="width:' + pctHadir + '%"></div></div>' +
-    '<p style="font-size:12px;color:var(--muted);margin:0">Kehadiran: <b style="color:var(--ungu-dark)">' + pctHadir + '%</b> • Total catatan absen bulan ini: ' + rekap.total + '</p>' +
-    '<h3 style="margin:18px 0 2px;color:var(--ungu-dark);font-size:14px">Tren Kehadiran Semester ' + (bulanIni.bln >= 7 ? '1 (Juli–Desember)' : '2 (Januari–Juni)') + '</h3>' +
-    trendHtml + '</div>' +
-    '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">Kelengkapan Kurikulum</h3>' + kurikulumHtml + '</div>' +
-    '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">🔎 Perlu Perhatian</h3>' + perhatianHtml + '</div>' +
-    '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">🕘 Entri Terakhir per Modul</h3>' + entriHtml + '</div>' +
-    '<div class="card"><h3 style="margin-top:0;color:var(--ungu-dark)">Akses Cepat</h3><div class="dash-shortcut-grid">' +
-    dashShortcut('📅', 'Kalender Pendidikan', 'kalender_pdf') +
-    dashShortcut('✅', 'Absen', 'absen') +
-    dashShortcut('📔', 'Jurnal Harian', 'jurnal') +
-    dashShortcut('📊', 'Daftar Nilai', 'nilai') +
-    dashShortcut('📤', 'Pembelajaran Daring', 'tugas_daring') +
-    dashShortcut('📋', 'Laporan Bulanan', 'laporan') +
-    dashShortcut('⚙️', 'Pengaturan', 'pengaturan') +
-    '</div></div>';
+    dashAgendaHtml_(r.agenda_mengajar) +
+    judul + 'Keterlaksanaan Agenda sampai Hari Ini</h3>' + laksana.html + '</div>' +
+    judul + 'Tren Kehadiran Semester ' + (bulanIni.bln >= 7 ? '1' : '2') + '</h3>' + trendHtml + '</div>' +
+    judul + 'Kelengkapan Kurikulum</h3>' + kurikulumHtml + '</div>' +
+    (perhatian.length ? judul + 'Perlu Perhatian</h3>' + perhatian.join('') + '</div>' : '');
 }
 
 function dashShortcut(icon, label, key) {
