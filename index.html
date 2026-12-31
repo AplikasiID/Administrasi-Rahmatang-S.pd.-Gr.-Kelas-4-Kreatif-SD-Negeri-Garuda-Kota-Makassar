@@ -1729,7 +1729,12 @@ function renderPerMapelGenericMapel(key, mapelKey, mapelLabel, rows) {
   html += '<button class="btn edit-only" onclick="openPerMapelGenericForm(\'' + key + '\',\'' + mapelKey + '\')">+ Tambah Data</button>';
   html += '<div id="pmgImportArea_' + key + '"></div>';
   html += '<button class="btn secondary" onclick="exportPerMapelGenericPdfClient(\'' + key + '\',\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')" id="btnExportPmg_' + key + '">🖨️ Export PDF</button>';
-  html += '<button class="btn secondary edit-only" onclick="openPerMapelGenericImportForm(\'' + key + '\',\'' + mapelKey + '\')">📥 Import Massal (Excel/CSV)</button>';
+  if (key === 'jadwal_tatap_muka') {
+    html += '<button class="btn secondary edit-only" onclick="unduhTemplatJadwal()">⬇️ Unduh Templat Excel</button>';
+    html += '<button class="btn secondary edit-only" onclick="openJadwalExcel(\'' + mapelKey + '\')">📥 Import Excel</button>';
+  } else {
+    html += '<button class="btn secondary edit-only" onclick="openPerMapelGenericImportForm(\'' + key + '\',\'' + mapelKey + '\')">📥 Import Massal (Excel/CSV)</button>';
+  }
   html += '<button class="btn danger edit-only" onclick="hapusTerpilihPerMapelGeneric(\'' + key + '\',\'' + mapelKey + '\',\'' + mapelLabel.replace(/'/g, "\\'") + '\')">🗑️ Hapus Terpilih</button>';
   html += '</div>';
   html += '<div id="pmgFormArea_' + key + '"></div>';
@@ -1751,6 +1756,91 @@ function renderPerMapelGenericMapel(key, mapelKey, mapelLabel, rows) {
   });
   html += '</tbody></table></div></div>';
   content.innerHTML = html;
+}
+
+// ---------- Templat & Import Excel Jadwal Tatap Muka ----------
+var JADWAL_JUDUL_ = ['Hari', 'Jam Ke', 'Waktu', 'Semester'];
+var JADWAL_HARI_ = ['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'];
+
+function unduhTemplatJadwal() {
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.aoa_to_sheet([JADWAL_JUDUL_]);
+  ws['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 10 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Jadwal Tatap Muka');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ['Cara mengisi (lembar "Jadwal Tatap Muka", satu jadwal per baris):'],
+    ["Hari: Senin, Selasa, Rabu, Kamis, Jum'at, atau Sabtu"],
+    ['Jam Ke: contoh 1'], ['Waktu: contoh 08.05-09.15'], ['Semester: 1 atau 2'],
+    ['Jangan mengubah judul kolom. Mata pelajaran mengikuti halaman mapel yang dibuka saat mengimpor.']
+  ]), 'Petunjuk');
+  XLSX.writeFile(wb, 'Templat_Jadwal_Tatap_Muka.xlsx');
+}
+
+function openJadwalExcel(mapelKey) {
+  window._jadwalBaru = [];
+  openModal('<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">Import Excel Jadwal Tatap Muka</h3>' +
+    '<input type="file" accept=".xlsx,.xls,.csv" onchange="bacaJadwalExcel(this, \'' + mapelKey + '\')">' +
+    '<div id="jadwalExcelHasil"></div><div class="toolbar" style="margin-top:12px"><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
+}
+
+function jadwalDariExcel_(tabel) {
+  var judul = (tabel[0] || []).map(function (s) { return String(s).trim().toLowerCase(); });
+  var kol = JADWAL_JUDUL_.map(function (j) { return judul.indexOf(j.toLowerCase()); });
+  if (kol.indexOf(-1) !== -1) return { rows: [], salah: ['Judul kolom tidak sesuai templat.'] };
+  var rows = [], salah = [];
+  tabel.slice(1).forEach(function (baris, i) {
+    var v = kol.map(function (k) { return String(baris[k] == null ? '' : baris[k]).trim(); });
+    if (!v.join('')) return;
+    var hari = JADWAL_HARI_.filter(function (h) {
+      return h.toLowerCase().replace(/\W/g, '') === v[0].toLowerCase().replace(/\W/g, '');
+    })[0];
+    if (!hari || (v[3] !== '1' && v[3] !== '2')) { salah.push('Baris ' + (i + 2) + ': periksa Hari dan Semester.'); return; }
+    v[0] = hari;
+    rows.push(v);
+  });
+  return { rows: rows, salah: salah };
+}
+
+function bacaJadwalExcel(input, mapelKey) {
+  var file = input.files[0];
+  if (!file) return;
+  var hasil = document.getElementById('jadwalExcelHasil');
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    var d;
+    try {
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      d = jadwalDariExcel_(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }));
+    } catch (err) { hasil.textContent = 'File tidak terbaca.'; return; }
+    google.script.run.withSuccessHandler(function (lama) {
+      var kunci = function (h, j, s) { return [h, j, s].join('|'); };
+      var sudah = {};
+      lama.forEach(function (r) { if (r.Mapel === mapelKey) sudah[kunci(r.Hari, r.Jam_Ke, r.Semester)] = true; });
+      var baru = d.rows.filter(function (v) {
+        var k = kunci(v[0], v[1], v[3]);
+        if (sudah[k]) return false;
+        sudah[k] = true;
+        return true;
+      });
+      window._jadwalBaru = baru;
+      hasil.innerHTML = '<p>' + baru.length + ' jadwal baru, ' + (d.rows.length - baru.length) + ' sudah ada (dilewati).</p>' +
+        d.salah.map(function (s) { return '<p style="color:#c0392b">' + prosemEsc_(s) + '</p>'; }).join('') +
+        (baru.length ? '<table><thead><tr><th>' + JADWAL_JUDUL_.join('</th><th>') + '</th></tr></thead><tbody>' +
+          baru.map(function (v) { return '<tr><td>' + v.map(prosemEsc_).join('</td><td>') + '</td></tr>'; }).join('') +
+          '</tbody></table><button class="btn" onclick="kirimJadwalExcel(\'' + mapelKey + '\', this)">Import ' + baru.length + ' Baris</button>' : '');
+    }).withFailureHandler(handleAuthError).getModuleData(STATE.token, 'jadwal_tatap_muka');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function kirimJadwalExcel(mapelKey, btn) {
+  btn.disabled = true;
+  var label = document.querySelector('#content .cp-active-label').textContent;
+  google.script.run.withSuccessHandler(function () {
+    closeModal();
+    showPerMapelGenericMapel('jadwal_tatap_muka', mapelKey, label);
+  }).withFailureHandler(function (err) { btn.disabled = false; alert('Gagal import: ' + err.message); })
+    .bulkImportPerMapelGeneric(STATE.token, 'jadwal_tatap_muka', mapelKey, window._jadwalBaru);
 }
 
 // ---------- Form Tambah/Edit (generik, ditentukan dari m.columns) ----------
