@@ -3274,6 +3274,24 @@ function agCekTanggal_(el) {
   if (l) { showAlert('Tanggal ini libur (' + l + '). Agenda tidak bisa diisi.'); el.value = ''; }
 }
 
+// Spanduk info libur hari ini + libur terdekat (Dashboard & Agenda).
+function agInfoLibur_() {
+  var hariIni = todayDateStr_(), libur = agLibur_(hariIni);
+  var next = Object.keys(TANGGAL_MERAH_).sort().filter(function (t) { return t > hariIni; })[0];
+  if (!libur && !next) return '';
+  return '<div class="card info-libur" style="border-left:5px solid var(--danger)">' +
+    (libur ? '<b style="color:var(--danger)">🔴 Hari ini libur: ' + libur + '</b><br><small>Agenda mengajar tidak dapat diisi.</small>' : '') +
+    (next ? '<div style="font-size:13px">📅 Libur terdekat: <b>' + absenTanggalLengkap_(next) + '</b> (' + TANGGAL_MERAH_[next] + ')</div>' : '') + '</div>';
+}
+// Dipasang di atas Dashboard; tetap ada walau isi Dashboard digambar ulang.
+new MutationObserver(function () {
+  var c = document.getElementById('content');
+  if (STATE.active && STATE.active !== 'dashboard') return;
+  if (document.getElementById('pageTitle').textContent.indexOf('Dashboard') === -1 || c.querySelector('.info-libur')) return;
+  var html = agInfoLibur_();
+  if (html) c.insertAdjacentHTML('afterbegin', html);
+}).observe(document.getElementById('content'), { childList: true });
+
 function agMuat_(lanjut) {
   var content = document.getElementById('content');
   var myNav = STATE.navToken;
@@ -3304,7 +3322,7 @@ function agHalamanDepan_() {
       : { empty: true };
   });
   var hariIni = AG.rows.filter(function (r) { return r.Tanggal === todayDateStr_(); });
-  document.getElementById('content').innerHTML = '<div class="card"><h3 style="margin-top:0">Jadwal hari ini</h3>' +
+  document.getElementById('content').innerHTML = agInfoLibur_() + '<div class="card"><h3 style="margin-top:0">Jadwal hari ini</h3>' +
     agTabel_(hariIni, true) + '</div><div class="card">' + renderMapelCardsGrid(stats, 'showAgendaMapel') + '</div>';
 }
 
