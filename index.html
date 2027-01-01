@@ -3251,6 +3251,29 @@ function exportCatatanKegiatan() {
 // ================== AGENDA MENGAJAR OTOMATIS ==================
 var AG = { rows: [], mapel: null, label: '', sem: '1', filter: 'semua' };
 
+// ---------- TANGGAL MERAH (TP 2026/2027) ----------
+// Libur nasional, cuti bersama, dan libur sekolah. Tambah/ubah di sini.
+// Format: 'AAAA-BB-HH': 'Keterangan'
+var TANGGAL_MERAH_ = {
+  '2026-08-17': 'Hari Kemerdekaan RI', '2026-08-25': 'Maulid Nabi', '2026-12-24': 'Cuti Bersama Natal', '2026-12-25': 'Hari Natal',
+  '2027-01-01': 'Tahun Baru 2027', '2027-01-05': 'Isra Mikraj',
+  '2027-02-05': 'Cuti Bersama Imlek', '2027-02-06': 'Tahun Baru Imlek',
+  '2027-02-08': 'Libur Awal Ramadan', '2027-02-09': 'Libur Awal Ramadan', '2027-02-10': 'Libur Awal Ramadan', '2027-02-11': 'Libur Awal Ramadan', '2027-02-12': 'Libur Awal Ramadan',
+  '2027-03-08': 'Hari Suci Nyepi', '2027-03-09': 'Cuti Bersama Idulfitri', '2027-03-10': 'Idulfitri', '2027-03-11': 'Idulfitri', '2027-03-12': 'Cuti Bersama Idulfitri', '2027-03-15': 'Cuti Bersama Idulfitri',
+  '2027-03-25': 'Cuti Bersama Wafat Yesus Kristus', '2027-03-26': 'Wafat Yesus Kristus', '2027-05-01': 'Hari Buruh', '2027-05-06': 'Kenaikan Yesus Kristus',
+  '2027-05-17': 'Iduladha', '2027-05-18': 'Cuti Bersama Iduladha', '2027-05-19': 'Cuti Bersama Waisak', '2027-05-20': 'Hari Raya Waisak', '2027-06-01': 'Hari Lahir Pancasila'
+};
+// Mengembalikan keterangan libur, atau '' bila hari efektif.
+function agLibur_(iso) {
+  var t = String(iso || '').slice(0, 10);
+  if (TANGGAL_MERAH_[t]) return TANGGAL_MERAH_[t];
+  return t && absenAkhirPekan_(t) ? (absenDate_(t).getDay() === 0 ? 'Hari Minggu' : 'Hari Sabtu') : '';
+}
+function agCekTanggal_(el) {
+  var l = agLibur_(el.value);
+  if (l) { showAlert('Tanggal ini libur (' + l + '). Agenda tidak bisa diisi.'); el.value = ''; }
+}
+
 function agMuat_(lanjut) {
   var content = document.getElementById('content');
   var myNav = STATE.navToken;
@@ -3262,7 +3285,7 @@ function agMuat_(lanjut) {
   }).withFailureHandler(handleAuthError).getAgendaMengajar(STATE.token);
 }
 function agSemesterDari_(iso) { return Number(String(iso).slice(5, 7)) >= 7 ? '1' : '2'; }
-function agTelat_(r) { return r.Status_Ajar !== 'Terlaksana' && String(r.Tanggal) < todayDateStr_(); }
+function agTelat_(r) { return !agLibur_(r.Tanggal) && r.Status_Ajar !== 'Terlaksana' && String(r.Tanggal) < todayDateStr_(); }
 function agUrut_(a, b) { return String(a.Tanggal).localeCompare(String(b.Tanggal)); }
 
 function showAgenda() {
@@ -3349,9 +3372,9 @@ function agTabel_(rows, depan) {
       var n = Number(r._row), sudah = r.Status_Ajar === 'Terlaksana';
       var mp = MAPEL_TOMBOL.filter(function (m) { return m.key === r.Mapel; })[0];
       return '<tr><td style="text-align:center"><input type="checkbox" aria-label="Sudah diajarkan" style="width:22px;height:22px"' +
-        (sudah ? ' checked' : '') + (isViewOnly() ? ' disabled' : '') + ' onchange="agCeklis(' + n + ', this)"></td>' +
+        (sudah ? ' checked' : '') + (isViewOnly() || (agLibur_(r.Tanggal) && !sudah) ? ' disabled' : '') + ' onchange="agCeklis(' + n + ', this)"></td>' +
         '<td>' + spEsc_(depan ? (mp ? mp.label : r.Mapel) : r.Pertemuan) + '</td>' +
-        '<td>' + spEsc_(spTanggal_(r.Tanggal)) + '<br><small>' + spEsc_(r.Waktu) + (agTelat_(r) ? '<br>⚠️ Tertunda' : '') + '</small></td>' +
+        '<td>' + spEsc_(spTanggal_(r.Tanggal)) + '<br><small>' + spEsc_(r.Waktu) + (agTelat_(r) ? '<br>⚠️ Tertunda' : '') + (agLibur_(r.Tanggal) ? '<br><b style="color:var(--danger)">🔴 ' + agLibur_(r.Tanggal) + '</b>' : '') + '</small></td>' +
         '<td><b>' + teks(r.Bab_Materi) + '</b><br>' + teks(r.Tujuan_Pembelajaran) + '</td>' +
         (depan ? '' : '<td>' + teks(r.Rencana_Kegiatan) + '<br><small>' + teks(r.Keterangan) + '</small></td>' +
           '<td class="row-actions edit-only"><button class="btn small" onclick="bukaNilaiDariAgenda(' + n + ')">Nilai</button>' +
@@ -3378,6 +3401,9 @@ function openAgendaOtomatis() {
     '<p style="font-size:13px">' + spEsc_(AG.label) + ', Semester ' + AG.sem + '. Jadwal yang sudah diceklis atau sudah diberi catatan tidak diubah.</p>' +
     '<label>Tanggal libur (satu per baris)</label><textarea id="ag_libur" rows="5" placeholder="17/08/2026&#10;21/12/2026 - 02/01/2027"></textarea>' +
     '<div class="toolbar" style="margin-top:12px"><button class="btn" onclick="agBuat(this)">Buat Jadwal</button><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
+  document.getElementById('ag_libur').value = Object.keys(TANGGAL_MERAH_).sort()
+    .filter(function (t) { return agSemesterDari_(t) === AG.sem; })
+    .map(function (t) { return t.split('-').reverse().join('/'); }).join('\n');
 }
 
 function agBuat(btn) {
@@ -3399,10 +3425,10 @@ function openAgendaForm(n) {
   var r = n ? agCari_(n) : null;
   var html = '<div class="card" style="background:#fff;padding:22px"><h3 class="modal-title">' + (r ? 'Edit' : 'Tambah') + ' Agenda</h3>';
   AG_FIELDS_.forEach(function (f) {
-    var v = spEsc_(r ? r[f[0]] : (f[2] === 'date' ? todayDateStr_() : ''));
+    var v = spEsc_(r ? r[f[0]] : (f[2] === 'date' && !agLibur_(todayDateStr_()) ? todayDateStr_() : ''));
     html += '<div style="margin-bottom:8px"><label>' + f[1] + '</label>' + (f[2] === 'area'
       ? '<textarea id="ag_' + f[0] + '" rows="2">' + v + '</textarea>'
-      : '<input type="' + f[2] + '" id="ag_' + f[0] + '" value="' + v + '">') + '</div>';
+      : '<input type="' + f[2] + '" id="ag_' + f[0] + '" value="' + v + '"' + (f[2] === 'date' ? ' onchange="agCekTanggal_(this)"' : '') + '>') + '</div>';
   });
   openModal(html + '<div class="toolbar"><button class="btn" onclick="agSimpan(' + (r ? Number(n) : 'null') + ', this)">Simpan</button><button class="btn secondary" onclick="closeModal()">Batal</button></div></div>');
 }
@@ -3411,6 +3437,7 @@ function agSimpan(n, btn) {
   var data = { Mapel: AG.mapel };
   AG_FIELDS_.forEach(function (f) { data[f[0]] = document.getElementById('ag_' + f[0]).value.trim(); });
   if (!data.Tanggal) { alert('Tanggal wajib diisi.'); return; }
+  if (agLibur_(data.Tanggal)) { alert('Tanggal ini libur (' + agLibur_(data.Tanggal) + '). Agenda tidak bisa diisi.'); return; }
   var lama = beginBtnSaving_(btn, 'Menyimpan...');
   google.script.run.withSuccessHandler(function () { endBtnSaving_(btn, lama); closeModal(); agSegarkan_(); })
     .withFailureHandler(function (err) { endBtnSaving_(btn, lama); handleAuthError(err); })
